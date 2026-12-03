@@ -2,20 +2,38 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:WhereFrom.App"
-        Title="WhereFrom" Width="760" Height="560" MinWidth="440" MinHeight="360"
-        WindowStartupLocation="CenterScreen" Background="#F6F7F9"
+        Title="WhereFrom" Width="820" Height="600" MinWidth="440" MinHeight="380"
+        FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14"
+        Foreground="{StaticResource InkBrush}" UseLayoutRounding="True"
+        WindowStartupLocation="CenterScreen" Background="{StaticResource PageBrush}"
         AllowDrop="True" PreviewDragOver="Window_PreviewDragOver" PreviewDrop="Window_PreviewDrop">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="VisibleIf"/>
         <Style x:Key="ReadOnlyField" TargetType="TextBox">
             <Setter Property="IsReadOnly" Value="True"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
-            <Setter Property="Padding" Value="6"/>
+            <Setter Property="Padding" Value="9,6"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
+            <Setter Property="Background" Value="{StaticResource PageBrush}"/>
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
             <Setter Property="Margin" Value="0,4,0,0"/>
         </Style>
         <Style x:Key="Section" TargetType="GroupBox">
             <Setter Property="Margin" Value="0,0,0,12"/>
-            <Setter Property="Padding" Value="9"/>
+            <Setter Property="Padding" Value="17"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="GroupBox">
+                        <Border Style="{StaticResource PanelCard}" Padding="{TemplateBinding Padding}">
+                            <StackPanel>
+                                <ContentPresenter ContentSource="Header" Margin="0,0,0,8"
+                                                  TextElement.FontWeight="SemiBold" TextElement.FontSize="15"/>
+                                <ContentPresenter ContentSource="Content"/>
+                            </StackPanel>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
         <DataTemplate x:Key="EvidenceFields">
             <StackPanel Margin="0,0,0,9">
@@ -60,31 +78,90 @@
         </DataTemplate>
     </Window.Resources>
 
-    <TabControl x:Name="Navigation" Margin="12" SelectionChanged="Navigation_SelectionChanged">
+    <TabControl x:Name="Navigation" SelectedIndex="0" SelectionChanged="Navigation_SelectionChanged"
+                ItemContainerStyle="{StaticResource NavItem}">
+        <TabControl.Template>
+            <ControlTemplate TargetType="TabControl">
+                <DockPanel Background="{StaticResource PageBrush}">
+                    <Border DockPanel.Dock="Top" Background="{StaticResource SurfaceBrush}"
+                            BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="18,10">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="0,0,16,0">
+                                <Border Width="27" Height="27" CornerRadius="7" Background="{StaticResource AccentBrush}">
+                                    <Path Data="M4,8 L11,14 L18,6 M12,6 H18 V12" Stretch="None"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          Stroke="White" StrokeThickness="2" StrokeStartLineCap="Round"
+                                          StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                                </Border>
+                                <TextBlock Text="WhereFrom" FontSize="18" FontWeight="SemiBold"
+                                           VerticalAlignment="Center" Margin="9,0,0,0"/>
+                            </StackPanel>
+                            <TabPanel IsItemsHost="True" KeyboardNavigation.TabIndex="0" VerticalAlignment="Center"/>
+                        </DockPanel>
+                    </Border>
+                    <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"/>
+                </DockPanel>
+            </ControlTemplate>
+        </TabControl.Template>
         <TabItem x:Name="FileTab" Header="查文件">
-            <Grid Margin="12">
+            <Grid Margin="22,16,22,14">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
-                <Button x:Name="SelectFileButton" Content="选择文件 (_O)" Click="SelectFileButton_Click"
-                        HorizontalAlignment="Right" Padding="14,6" Margin="0,0,0,10"/>
-                <Border x:Name="DropPanel" Grid.Row="1" MinHeight="120" Padding="16" Background="White"
-                        BorderBrush="#9AA9BB" BorderThickness="1" CornerRadius="6">
-                    <StackPanel VerticalAlignment="Center" IsHitTestVisible="False">
-                        <TextBlock Text="拖入一个文件" FontSize="24" FontWeight="SemiBold" TextAlignment="Center"/>
-                        <TextBlock Text="查看文件来源" TextAlignment="Center" Margin="0,6,0,0"/>
+                <ScrollViewer x:Name="DropPanel" VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="720">
+                        <TextBlock Text="这个文件从哪来？" FontSize="30" FontWeight="SemiBold" Foreground="{StaticResource InkBrush}" TextWrapping="Wrap"/>
+                        <TextBlock Text="查看 Windows 和浏览器为文件留下的来源线索。" Foreground="{StaticResource MutedBrush}"
+                                   TextWrapping="Wrap" Margin="0,5,0,16"/>
+                        <Border CornerRadius="16" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                                Padding="18,13">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                    <GradientStop Color="#FFFFFF" Offset="0"/>
+                                    <GradientStop Color="#EDF3FF" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <StackPanel HorizontalAlignment="Center">
+                                <Border Width="46" Height="46" CornerRadius="12" HorizontalAlignment="Center"
+                                        Background="{StaticResource AccentSoftBrush}">
+                                    <Path Data="M5,2 H15 L21,8 V24 H5 Z M15,2 V8 H21 M8,15 H17 M8,19 H14"
+                                          Width="22" Height="25" Stretch="Uniform" Stroke="{StaticResource AccentBrush}"
+                                          StrokeThickness="1.8" StrokeLineJoin="Round" StrokeStartLineCap="Round"
+                                          StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <TextBlock Text="拖入一个文件" FontSize="21" FontWeight="SemiBold"
+                                           TextAlignment="Center" Margin="0,9,0,0"/>
+                                <Button x:Name="SelectFileButton" Content="选择文件 (_O)" Click="SelectFileButton_Click"
+                                        Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center" Margin="0,12,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Text="只读查询 · 不修改文件 · 查文件无需扩展" FontSize="12" TextWrapping="Wrap"
+                                   Foreground="{StaticResource MutedBrush}" Margin="2,12,0,0"/>
                     </StackPanel>
-                </Border>
-                <ScrollViewer x:Name="ResultScroll" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="0,0,8,0">
-                        <TextBlock x:Name="FileNameText" FontSize="23" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                        <TextBlock x:Name="SourceSummary" FontSize="16" TextWrapping="Wrap" Margin="0,5,0,0"/>
-                        <TextBlock x:Name="TimeSummary" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                        <TextBlock x:Name="ResultStatus" TextWrapping="Wrap" Margin="0,7,0,10"
-                                   AutomationProperties.LiveSetting="Polite"/>
-                        <StackPanel x:Name="EvidencePanel" Visibility="Collapsed">
+                </ScrollViewer>
+                <ScrollViewer x:Name="ResultScroll" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="720">
+                        <Border Style="{StaticResource PanelCard}">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,5">
+                                    <Button x:Name="ChangeFileButton" DockPanel.Dock="Right" Content="换一个文件 (_O)"
+                                            Click="SelectFileButton_Click" Margin="8,0,0,0"/>
+                                    <TextBlock Text="来源结果" Foreground="{StaticResource AccentBrush}"
+                                               FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <TextBlock x:Name="FileNameText" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                <Border Background="{StaticResource AccentSoftBrush}" CornerRadius="8"
+                                        Padding="12,9" Margin="0,12,0,5">
+                                    <TextBlock x:Name="ResultStatus" FontSize="16" FontWeight="SemiBold"
+                                               TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                                </Border>
+                                <TextBlock x:Name="SourceSummary" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="TimeSummary" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+                        <StackPanel x:Name="EvidencePanel" Visibility="Collapsed" Margin="0,14,0,0">
+                            <TextBlock Text="证据详情" FontWeight="SemiBold" Margin="2,0,0,7"/>
                             <GroupBox Header="Windows 元数据" Style="{StaticResource Section}">
                                 <StackPanel>
                                     <ContentControl x:Name="WindowsEvidence" ContentTemplate="{StaticResource EvidenceFields}"/>
@@ -99,7 +176,7 @@
                                     </Expander>
                                 </StackPanel>
                             </GroupBox>
-                            <GroupBox Header="浏览器记录" Style="{StaticResource Section}">
+                            <GroupBox x:Name="BrowserEvidenceGroup" Header="浏览器记录" Style="{StaticResource Section}">
                                 <StackPanel>
                                     <TextBlock x:Name="BrowserStatus" TextWrapping="Wrap"/>
                                     <ItemsControl x:Name="BrowserEvidence" ItemTemplate="{StaticResource EvidenceFields}">
@@ -118,12 +195,47 @@
                         </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
-                <TextBlock Grid.Row="2" x:Name="ActionStatus" TextWrapping="Wrap" Margin="0,5,0,0"
-                           AutomationProperties.LiveSetting="Polite"/>
+                <TextBlock Grid.Row="1" x:Name="ActionStatus" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,5,0,0"
+                           AutomationProperties.LiveSetting="Polite">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <Trigger Property="Text" Value="">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
             </Grid>
         </TabItem>
-        <TabItem x:Name="HistoryTab" Header="下载记录">
+        <TabItem x:Name="HistoryTab" Header="下载记录" Visibility="Collapsed">
             <local:DownloadHistoryView x:Name="HistoryView"/>
+        </TabItem>
+        <TabItem x:Name="SettingsTab" Header="设置">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="22,16,22,14">
+                <StackPanel MaxWidth="720">
+                    <TextBlock Text="设置" FontSize="30" FontWeight="SemiBold" Margin="0,0,0,16"/>
+                    <Border Style="{StaticResource PanelCard}">
+                        <StackPanel>
+                            <TextBlock Text="浏览器下载记录（可选）" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <TextBlock Margin="0,8,0,0" TextWrapping="Wrap"
+                                       Text="查文件无需扩展。启用扩展后，WhereFrom 才会在此电脑保存 Chrome 或 Edge 此后完成的新下载；不导入旧历史，不记录无痕下载。"/>
+                            <Button x:Name="BrowserGuideButton" Content="查看连接浏览器说明" Click="BrowserGuide_Click"
+                                    HorizontalAlignment="Left" Padding="12,5" Margin="0,12,0,0" Visibility="Collapsed"/>
+                            <TextBlock x:Name="BrowserGuideStatus" TextWrapping="Wrap" Margin="0,6,0,0"
+                                       AutomationProperties.LiveSetting="Polite"/>
+                            <TextBlock x:Name="HistoryAvailabilityStatus" Margin="0,12,0,0" TextWrapping="Wrap"
+                                       AutomationProperties.LiveSetting="Polite"/>
+                            <WrapPanel Margin="0,8,0,0">
+                                <Button Content="检查下载记录" Click="RefreshHistory_Click" Padding="12,5" Margin="0,0,8,0"/>
+                                <Button x:Name="OpenHistoryButton" Content="打开下载记录" Click="OpenHistory_Click"
+                                        Padding="12,5" Visibility="Collapsed"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
         </TabItem>
     </TabControl>
 </Window>

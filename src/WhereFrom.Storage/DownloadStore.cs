@@ -157,6 +157,16 @@ public sealed class DownloadStore(string databasePath)
         return new(entries, null);
     }
 
+    public bool HasHistory()
+    {
+        if (!DatabaseExists())
+            return false;
+        using var connection = Open(SqliteOpenMode.ReadOnly);
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT 1 FROM downloads LIMIT 1;";
+        return command.ExecuteScalar() is not null;
+    }
+
     public bool HasHashedRecord(long size)
     {
         if (!DatabaseExists()) return false;

@@ -15,6 +15,7 @@ public sealed class DownloadStoreTests
             var file = Path.Combine(directory.FullName, "sample%_中.txt");
             File.WriteAllText(file, "test");
             var store = new DownloadStore(Path.Combine(directory.FullName, "records.db"));
+            Assert.False(store.HasHistory());
             Assert.Empty(store.ReadHistory(new("")).Entries);
             Assert.False(File.Exists(store.DatabasePath));
             var completed = DateTimeOffset.UtcNow;
@@ -63,6 +64,7 @@ public sealed class DownloadStoreTests
                 "https://example.com/page?session=private", false);
 
             Assert.True(store.Save(item));
+            Assert.True(new DownloadStore(dbPath).HasHistory());
             Assert.False(store.Save(item));
             var found = Assert.Single(new DownloadStore(dbPath).FindByPath(file));
             Assert.Equal("https://example.com/file", found.InitialUrl);
@@ -70,6 +72,7 @@ public sealed class DownloadStoreTests
             Assert.Equal("https://example.com/page", found.ReferrerUrl);
             Assert.DoesNotContain("private", File.ReadAllText(dbPath, System.Text.Encoding.Latin1));
             Assert.Equal(1, store.Clear());
+            Assert.False(store.HasHistory());
             Assert.Empty(store.FindByPath(file));
         }
         finally
