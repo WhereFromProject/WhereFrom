@@ -19,7 +19,7 @@
   #define Identity "WhereFrom"
   #define EnvironmentKey "Environment"
   #define StateKey "Software\WhereFrom\Installer"
-  #define SetupName "WhereFrom-0.3.0-win-x64-Setup"
+  #define SetupName "WhereFrom-0.4.0-win-x64-Setup"
   #define ChromeHostKey "Software\Google\Chrome\NativeMessagingHosts\org.wherefrom.provenance"
   #define EdgeHostKey "Software\Microsoft\Edge\NativeMessagingHosts\org.wherefrom.provenance"
   #define ExplorerKey "Software\Classes\*\shell\WhereFrom"
@@ -28,7 +28,7 @@
 [Setup]
 AppId={#Identity}
 AppName=WhereFrom
-AppVersion=0.3.0
+AppVersion=0.4.0
 AppPublisher=WhereFrom
 AppPublisherURL=https://github.com/WhereFromProject/WhereFrom
 DefaultDirName={localappdata}\Programs\WhereFrom
@@ -54,10 +54,6 @@ Source: "{#PackageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 
 [Icons]
 Name: "{autoprograms}\WhereFrom"; Filename: "{app}\GUI\WhereFrom.App.exe"
-Name: "{autoprograms}\WhereFrom browser setup"; Filename: "{app}\BROWSER-SETUP.txt"
-
-[Run]
-Filename: "{sys}\notepad.exe"; Parameters: """{app}\BROWSER-SETUP.txt"""; Description: "View browser setup instructions"; Flags: postinstall skipifsilent nowait
 
 [Messages]
 FinishedLabel=WhereFrom is installed. Close all terminal windows and open a new terminal, then run wherefrom --version from any directory.

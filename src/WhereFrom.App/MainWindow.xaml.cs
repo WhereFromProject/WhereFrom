@@ -8,6 +8,7 @@ using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using Microsoft.Data.Sqlite;
 using Microsoft.Win32;
 using WhereFrom.Core;
 using WhereFrom.Platform.Windows;
@@ -17,8 +18,12 @@ namespace WhereFrom.App;
 
 public partial class MainWindow : Window
 {
+    private readonly DownloadStore store;
     private readonly UnifiedProvenanceQuery query;
+    private readonly string browserGuidePath = Path.GetFullPath(Path.Combine(
+        AppContext.BaseDirectory, "..", "BROWSER-SETUP.txt"));
     private bool isProcessing;
+    private bool isCheckingHistory;
 
     public MainWindow() : this(new DownloadStore(DownloadStore.DefaultPath))
     {
@@ -26,13 +31,20 @@ public partial class MainWindow : Window
 
     internal MainWindow(DownloadStore store)
     {
+        this.store = store;
         query = new(new WindowsZoneProvider(), store);
         InitializeComponent();
+        if (File.Exists(browserGuidePath))
+            BrowserGuideButton.Visibility = Visibility.Visible;
+        else
+            BrowserGuideStatus.Text = "安装版和便携包提供 BROWSER-SETUP.txt。";
         HistoryView.Configure(store, query);
+        Loaded += async (_, _) => await RefreshHistoryAvailabilityAsync();
+        Activated += async (_, _) => await RefreshHistoryAvailabilityAsync();
         HistoryView.FileTabRequested += (_, _) =>
         {
             FileTab.IsSelected = true;
-            SelectFileButton.Focus();
+            (ResultScroll.Visibility == Visibility.Visible ? ChangeFileButton : SelectFileButton).Focus();
         };
         Closed += (_, _) => HistoryView.CancelSearch();
     }
@@ -47,6 +59,50 @@ public partial class MainWindow : Window
             HistoryView.Open();
         else
             HistoryView.CancelSearch();
+    }
+
+    private async Task RefreshHistoryAvailabilityAsync()
+    {
+        if (isCheckingHistory)
+            return;
+        isCheckingHistory = true;
+        try
+        {
+            var hasRecords = await Task.Run(store.HasHistory);
+            if (hasRecords || !HistoryTab.IsSelected)
+                HistoryTab.Visibility = hasRecords ? Visibility.Visible : Visibility.Collapsed;
+            OpenHistoryButton.Visibility = hasRecords ? Visibility.Visible : Visibility.Collapsed;
+            HistoryAvailabilityStatus.Text = hasRecords
+                ? "本机已有下载记录。" : "本机尚无下载记录。完成一次新下载后可在这里检查。";
+        }
+        catch (Exception error) when (error is SqliteException or IOException or UnauthorizedAccessException)
+        {
+            HistoryAvailabilityStatus.Text = "无法读取本机下载记录，可以重试。查文件仍可使用。";
+        }
+        finally
+        {
+            isCheckingHistory = false;
+        }
+    }
+
+    private async void RefreshHistory_Click(object sender, RoutedEventArgs e) => await RefreshHistoryAvailabilityAsync();
+
+    private void OpenHistory_Click(object sender, RoutedEventArgs e)
+    {
+        if (HistoryTab.Visibility == Visibility.Visible)
+            HistoryTab.IsSelected = true;
+    }
+
+    private void BrowserGuide_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(browserGuidePath) { UseShellExecute = true });
+        }
+        catch (Exception error) when (error is Win32Exception or InvalidOperationException)
+        {
+            BrowserGuideStatus.Text = "无法打开说明，请在安装目录或便携包中查看 BROWSER-SETUP.txt。";
+        }
     }
 
     private async void SelectFileButton_Click(object sender, RoutedEventArgs e)
@@ -92,6 +148,7 @@ public partial class MainWindow : Window
         FileTab.IsSelected = true;
         isProcessing = true;
         SelectFileButton.IsEnabled = false;
+        ChangeFileButton.IsEnabled = false;
         DropPanel.Visibility = Visibility.Collapsed;
         ResultScroll.Visibility = Visibility.Visible;
         ResultScroll.ScrollToTop();
@@ -115,6 +172,7 @@ public partial class MainWindow : Window
         finally
         {
             SelectFileButton.IsEnabled = true;
+            ChangeFileButton.IsEnabled = true;
             isProcessing = false;
         }
     }
@@ -127,7 +185,7 @@ public partial class MainWindow : Window
             ProvenanceUrlSanitizer.GetHttpDomain(download.FinalUrl ?? download.InitialUrl));
         var domains = browserDomains.Prepend(windowsDomain).OfType<string>()
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        SourceSummary.Text = domains.Length == 0 ? "来源域名未记录" : string.Join("  ·  ", domains);
+        SourceSummary.Text = domains.Length == 0 ? "" : $"来源域名：{string.Join("  ·  ", domains)}";
         TimeSummary.Text = report.LatestBrowserDownload is { } latest
             ? $"下载时间  {FormatTime(latest.CompletedAt)}"
             : report.PossibleBrowserDownloads.FirstOrDefault() is { } possible
@@ -141,12 +199,13 @@ public partial class MainWindow : Window
             _ when report.HasConflict => "Windows 与浏览器的来源记录不一致",
             _ => report.Completeness switch
             {
-                "sourceUrl" => "已找到来源",
-                _ when windows.ReferrerUrl is not null || report.ReferrerUrl is not null => "仅记录了引用页面",
-                "zoneOnly" => "仅有 Windows 区域，未记录来源网址",
+                "sourceUrl" => "已找到来源网址",
+                _ when report.ReferrerUrl is not null => "仅记录了引用页面，没有直接的下载地址",
+                _ when windows.Status == ProvenanceReadStatus.ReadFailed => "读取失败，无法判断来源",
+                "zoneOnly" => "只有 Windows 区域信息，没有来源网址",
                 "possible" => "来源未确认。找到可能关联的浏览器记录。",
-                "readFailed" => "读取失败，来源暂无法判断",
-                _ => "来源未知"
+                "readFailed" => "部分记录读取失败，无法确认来源",
+                _ => "未找到来源线索"
             }
         };
 
@@ -174,6 +233,9 @@ public partial class MainWindow : Window
             browserStatus = $"原路径有 {report.HistoricalBrowserRecords} 条历史记录，可在「下载记录」查看。";
         BrowserStatus.Text = browserStatus;
         BrowserStatus.Visibility = browserStatus.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (report.BrowserDownloads.Count + report.PossibleBrowserDownloads.Count + report.HistoricalBrowserRecords > 0)
+            HistoryTab.Visibility = Visibility.Visible;
+        BrowserEvidenceGroup.Visibility = HistoryTab.Visibility;
 
         RawMetadataExpander.IsExpanded = false;
         RawMetadataText.Text = raw ?? "";
