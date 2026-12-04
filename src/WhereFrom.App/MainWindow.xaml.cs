@@ -308,7 +308,7 @@ public partial class MainWindow : Window
 
         var fileName = Path.GetFileName(Path.TrimEndingDirectorySeparator(lookup.Path));
         return new(lookup, string.IsNullOrEmpty(fileName) ? lookup.Path : fileName,
-            domain.Length == 0 ? "—" : domain, T(status));
+            domain.Length == 0 ? "—" : domain, T(status), status);
     }
 
     private void BackToBatch_Click(object sender, RoutedEventArgs e)
@@ -350,7 +350,7 @@ public partial class MainWindow : Window
 
     private sealed record Lookup(string Path, ProvenanceReport? Report, string? Raw);
 
-    private sealed record BatchRow(Lookup Lookup, string FileName, string Domain, string Status)
+    private sealed record BatchRow(Lookup Lookup, string FileName, string Domain, string Status, string StatusKey)
     {
         public string Path => Lookup.Path;
         public string AccessibleName => $"{FileName}, {Domain}, {Status}";
