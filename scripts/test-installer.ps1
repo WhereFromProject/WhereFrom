@@ -235,6 +235,8 @@ try {
                     $oldArguments -or -not (Test-Path -LiteralPath $legacyGui -PathType Leaf)) {
                     throw 'Retained legacy desktop shortcut was changed or no longer opens the GUI.'
                 }
+                # Remove only our byte-verified fixture before the next scenario.
+                Remove-Item -LiteralPath $legacyShortcut
             }
             $uninstallKey = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Microsoft\Windows\CurrentVersion\Uninstall\WhereFrom-InstallerTest_is1')
             try {
