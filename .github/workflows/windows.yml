@@ -43,7 +43,8 @@ jobs:
       - name: Verify the packaged executable
         run: |
           Expand-Archive -LiteralPath artifacts/WhereFrom-0.5.0-win-x64.zip -DestinationPath artifacts/verify
-          ./scripts/smoke-test.ps1 -Executable ./artifacts/verify/WhereFrom-win-x64/wherefrom.exe
+          ./scripts/smoke-test.ps1 -Executable ./artifacts/verify/WhereFrom-win-x64/CLI/wherefrom.exe
+          ./scripts/smoke-test-gui.ps1 -Executable './artifacts/verify/WhereFrom-win-x64/WhereFrom Desktop.exe' -FilePath ./README.zh-CN.md
           ./scripts/smoke-test-gui.ps1 -Executable ./artifacts/verify/WhereFrom-win-x64/GUI/WhereFrom.App.exe -FilePath ./README.zh-CN.md
           ./scripts/smoke-test-native-host.ps1 -Executable ./artifacts/verify/WhereFrom-win-x64/NativeHost/WhereFrom.NativeHost.exe -ExtensionId (./scripts/get-extension-id.ps1)
       - name: Prepare installer compiler

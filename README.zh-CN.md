@@ -52,7 +52,7 @@ Windows Zone
 
 安装器无需提权，为当前用户安装 CLI、GUI 和单文件资源管理器右键入口，将 CLI 目录加入用户 PATH，并注册 Native Host。安装后请重新打开终端。重复安装沿用原目录；更换目录需先卸载。卸载时清理安装器拥有的 PATH、Host 和右键注册项，但保留 `%LOCALAPPDATA%\WhereFrom\wherefrom.db`。便携 ZIP 本身不修改系统注册项，包内提供 Host 注册与卸载脚本。两种形式都自带 .NET，并需要可写的用户临时目录。
 
-安装后，从开始菜单打开 **WhereFrom**，或者双击安装目录顶层的 **WhereFrom (Desktop App)**。安装时可选创建桌面快捷方式，安装完成后也可直接打开。顶层的 `wherefrom.exe` 是命令行工具。使用便携 ZIP 时，直接打开 `GUI/WhereFrom.App.exe`。
+安装目录和便携 ZIP 的顶层都可以双击 **WhereFrom Desktop.exe**。安装后也可以从开始菜单或安装时勾选的桌面快捷方式打开。命令行工具位于 `CLI/wherefrom.exe`，安装器会把 `CLI` 加到当前用户的 PATH；安装或升级后请打开新终端。原来直接指向 `GUI/WhereFrom.App.exe` 的快捷方式仍可用。
 
 安装开始前可选择 English 或简体中文，默认选中英文。桌面版首次启动也默认为英文，可在 **Settings → Display language**（切换后为 **设置 → 显示语言**）随时切换。软件会记住选择，安装器语言不会覆盖软件的语言设置。
 

@@ -6,14 +6,16 @@ $artifacts = Join-Path $repo 'artifacts'
 $stage = Join-Path $artifacts ('stage-' + [guid]::NewGuid().ToString('N'))
 $package = Join-Path $stage 'WhereFrom-win-x64'
 New-Item -ItemType Directory -Path $package -Force | Out-Null
-dotnet publish (Join-Path $repo 'src/WhereFrom.Cli/WhereFrom.Cli.csproj') -c Release -p:PublishProfile=win-x64 -p:DebugType=none -p:DebugSymbols=false -o $package
+$cli = Join-Path $package 'CLI'
+dotnet publish (Join-Path $repo 'src/WhereFrom.Cli/WhereFrom.Cli.csproj') -c Release -p:PublishProfile=win-x64 -p:DebugType=none -p:DebugSymbols=false -o $cli
 if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
 
 $gui = Join-Path $package 'GUI'
+$desktop = Join-Path $package 'WhereFrom Desktop.exe'
 dotnet publish (Join-Path $repo 'src/WhereFrom.App/WhereFrom.App.csproj') `
     -c Release -p:Platform=x64 -r win-x64 --self-contained true `
     -p:PublishSingleFile=false -p:PublishTrimmed=false `
-    -p:DebugType=none -p:DebugSymbols=false -o $gui
+    "-p:DesktopEntryPath=$desktop" -p:DebugType=none -p:DebugSymbols=false -o $gui
 if ($LASTEXITCODE -ne 0) { throw 'GUI publish failed.' }
 
 $hostFolder = Join-Path $package 'NativeHost'
@@ -36,7 +38,7 @@ New-Item -ItemType Directory -Path $extensionFolder | Out-Null
 foreach ($file in @('manifest.json', 'worker.js', 'popup.html', 'popup.js', 'README.md')) {
     Copy-Item -LiteralPath (Join-Path $repo "extension/$file") -Destination $extensionFolder
 }
-foreach ($file in @('wherefrom.exe', 'GUI/WhereFrom.App.exe',
+foreach ($file in @('WhereFrom Desktop.exe', 'CLI/wherefrom.exe', 'GUI/WhereFrom.App.exe',
     'NativeHost/WhereFrom.NativeHost.exe', 'extension/manifest.json')) {
     if (-not (Test-Path -LiteralPath (Join-Path $package $file))) {
         throw "Package is incomplete: $file"

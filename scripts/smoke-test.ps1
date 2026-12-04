@@ -16,6 +16,8 @@ $local = Join-Path $scan 'local.txt'
 $nested = Join-Path $scan 'nested'
 $inner = Join-Path $nested 'inside.txt'
 $utf8 = [Text.UTF8Encoding]::new($false)
+$savedConsoleEncoding = [Console]::OutputEncoding
+[Console]::OutputEncoding = $utf8
 
 function Get-ZoneBytes {
     if ($PSVersionTable.PSVersion.Major -ge 6) {
@@ -87,6 +89,7 @@ try {
     if ($blocked.Output -or -not $blocked.Error.Contains('Only valid HTTP or HTTPS')) { throw 'Protocol rejection mismatch.' }
     Write-Output 'PASS: published EXE version/help, text, JSON, Unicode, read-only ADS, scan, errors and open refusal. Browser navigation is a separate manual check.'
 } finally {
+    [Console]::OutputEncoding = $savedConsoleEncoding
     # Delete only our exact fixture files; never recursively remove a supplied path.
     foreach ($path in @($file, $local, $inner, $stderr)) { [IO.File]::Delete($path) }
     [IO.Directory]::Delete($nested)

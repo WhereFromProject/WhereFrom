@@ -52,7 +52,7 @@ The second command requires [Inno Setup 6](https://jrsoftware.org/isinfo.php). O
 
 The installer runs for the current user without elevation, adds the CLI to the user PATH, registers the Native Host, and installs the GUI and the single-file Explorer menu. Open a new terminal after installation. Reinstalling keeps the existing installation directory; to change it, uninstall first. Uninstall removes installer-owned PATH, Host, and menu registrations while leaving `%LOCALAPPDATA%\WhereFrom\wherefrom.db` in place. The ZIP changes no system registrations by itself and includes registration/removal scripts. Both formats bundle .NET and need a writable user temporary directory.
 
-After installing, open **WhereFrom** from the Start menu or **WhereFrom (Desktop App)** from the installation folder. You can opt into a desktop shortcut during setup or launch the app from the final page. `wherefrom.exe` is the command-line tool. In the portable ZIP, open `GUI/WhereFrom.App.exe` directly.
+Open **WhereFrom Desktop.exe** in the top level of the installation folder or portable ZIP. The installed app is also available from the Start menu and, if selected during Setup, a desktop shortcut. The command-line executable is `CLI/wherefrom.exe`. Setup adds `CLI` to the current user’s PATH; open a new terminal after installing or upgrading. Existing shortcuts directly to `GUI/WhereFrom.App.exe` remain valid.
 
 Setup opens with an English / Simplified Chinese language chooser and selects English by default. The desktop app also starts in English on a fresh profile. Change its display language at **Settings → Display language**; WhereFrom applies and remembers the selection independently of Setup.
 

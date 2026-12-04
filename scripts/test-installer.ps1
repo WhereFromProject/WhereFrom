@@ -18,8 +18,12 @@ $realKind = if ($null -ne $realPath) { $userEnvironment.GetValueKind('Path') } e
 $userEnvironment.Dispose()
 $database = Join-Path $env:LOCALAPPDATA 'WhereFrom\wherefrom.db'
 $databaseHash = if (Test-Path -LiteralPath $database) { (Get-FileHash -LiteralPath $database -Algorithm SHA256).Hash } else { $null }
-$gui = Join-Path $install 'GUI\WhereFrom.App.exe'
-$rootShortcut = Join-Path $install 'WhereFrom (Desktop App).lnk'
+$gui = Join-Path $install 'WhereFrom Desktop.exe'
+$legacyGui = Join-Path $install 'GUI\WhereFrom.App.exe'
+$cliDirectory = Join-Path $install 'CLI'
+$cli = Join-Path $cliDirectory 'wherefrom.exe'
+$legacyCli = Join-Path $install 'wherefrom.exe'
+$legacyShortcut = Join-Path $install 'WhereFrom (Desktop App).lnk'
 $startShortcut = Join-Path $install 'TestShortcuts\Start Menu\WhereFrom.lnk'
 $desktopShortcut = Join-Path $install 'TestShortcuts\Desktop\WhereFrom.lnk'
 $shell = New-Object -ComObject WScript.Shell
@@ -38,7 +42,6 @@ function Run-Setup {
     if ($Language) { $arguments += "/LANG=$Language" }
     $p = Start-Process -FilePath $setup -ArgumentList $arguments -WindowStyle Hidden -Wait -PassThru
     if ($p.ExitCode -ne 0) { throw "Setup failed: $($p.ExitCode)" }
-    Assert-GuiShortcut $rootShortcut
     Assert-GuiShortcut $startShortcut
     if ($DesktopIcon) {
         Assert-GuiShortcut $desktopShortcut
@@ -62,7 +65,7 @@ function Run-Setup {
     $menuCommand = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("$testRoot\Classes\*\shell\WhereFrom\command")
     try {
         $expectedMenuLabel = if ($Language -eq 'zhcn') { '查看文件来源 (WhereFrom)' } else { 'Check file origin (WhereFrom)' }
-        $expectedCommand = '"' + (Join-Path $install 'GUI\WhereFrom.App.exe') + '" "%1"'
+        $expectedCommand = '"' + $gui + '" "%1"'
         if ($null -eq $menu -or $null -eq $menuCommand -or
             $menu.GetValue('') -cne $expectedMenuLabel -or
             $menu.GetValue('MultiSelectModel') -cne 'Single' -or
@@ -73,7 +76,7 @@ function Run-Setup {
         if ($null -ne $menu) { $menu.Dispose() }
         if ($null -ne $menuCommand) { $menuCommand.Dispose() }
     }
-    foreach ($relative in @('GUI\WhereFrom.App.exe', 'NativeHost\native-host-allowlist.json',
+    foreach ($relative in @('WhereFrom Desktop.exe', 'GUI\WhereFrom.App.exe', 'CLI\wherefrom.exe', 'NativeHost\native-host-allowlist.json',
         'extension\manifest.json', 'BROWSER-SETUP.txt')) {
         if (-not (Test-Path -LiteralPath (Join-Path $install $relative))) { throw "Missing installed $relative" }
     }
@@ -81,7 +84,7 @@ function Run-Setup {
 function Run-Uninstall {
     $p = Start-Process -FilePath (Join-Path $install 'unins000.exe') -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -WindowStyle Hidden -Wait -PassThru
     if ($p.ExitCode -ne 0) { throw "Uninstall failed: $($p.ExitCode)" }
-    foreach ($shortcut in @($rootShortcut, $startShortcut, $desktopShortcut)) {
+    foreach ($shortcut in @($startShortcut, $desktopShortcut)) {
         if (Test-Path -LiteralPath $shortcut) { throw "Shortcut remained after uninstall: $shortcut" }
     }
     $menu = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("$testRoot\Classes\*\shell\WhereFrom")
@@ -111,17 +114,39 @@ try {
             Run-Setup -DesktopIcon:$desktopSelected -Language $initialLanguage
             $sample = Join-Path $work '右键 样本.txt'
             [IO.File]::WriteAllText($sample, 'Explorer argument smoke test')
-            & (Join-Path $repo 'scripts/smoke-test-gui.ps1') -Executable (Join-Path $install 'GUI\WhereFrom.App.exe') -FilePath $sample
-            $expected = $original + ';' + $install
+            & (Join-Path $repo 'scripts/smoke-test-gui.ps1') -Executable $legacyGui -FilePath $sample
+            $expected = $original + ';' + $cliDirectory
             if ($key.GetValue('Path', '', $rawOption) -cne $expected -or $key.GetValueKind('Path') -ne $kind) { throw 'PATH text/type not preserved.' }
             $reinstallLanguage = if ($desktopSelected) { '' } else { 'zhcn' }
+            if (-not $desktopSelected) {
+                # Model the previous layout under this already-registered test install (same version).
+                Copy-Item -LiteralPath $cli -Destination $legacyCli
+                $link = $shell.CreateShortcut($legacyShortcut)
+                $link.TargetPath = $legacyGui
+                $link.WorkingDirectory = Split-Path -Parent $legacyGui
+                $link.Save()
+                $state = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("$testRoot\State", $true)
+                $menu = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("$testRoot\Classes\*\shell\WhereFrom", $true)
+                $legacyCommand = $menu.OpenSubKey('command', $true)
+                try {
+                    $state.SetValue('AddedPath', $install)
+                    $state.DeleteValue('ExplorerCommand')
+                    $menu.SetValue('Icon', $legacyGui)
+                    $legacyCommand.SetValue('', ('"' + $legacyGui + '" "%1"'))
+                } finally { $state.Dispose(); $menu.Dispose(); $legacyCommand.Dispose() }
+                $key.SetValue('Path', ($original + ';' + $install + ';C:\AfterOldRoot'), $kind)
+                $expected += ';C:\AfterOldRoot'
+            }
             Run-Setup -UsePreviousDirectory -DesktopIcon:$desktopSelected -Language $reinstallLanguage
-            if ($key.GetValue('Path', '', $rawOption) -cne $expected) { throw 'Duplicate PATH after reinstall.' }
+            if ($key.GetValue('Path', '', $rawOption) -cne $expected) { throw 'Reinstall changed PATH order or duplicated entries.' }
+            if ((Test-Path -LiteralPath $legacyCli) -or (Test-Path -LiteralPath $legacyShortcut)) {
+                throw 'Installer-owned obsolete root entries remained after the migration.'
+            }
             $uninstallKey = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Microsoft\Windows\CurrentVersion\Uninstall\WhereFrom-InstallerTest_is1')
             try {
                 if ($null -eq $uninstallKey -or $uninstallKey.GetValue('InstallLocation').TrimEnd('\') -cne $install) { throw 'Reinstall did not retain the custom installation directory.' }
             } finally { if ($null -ne $uninstallKey) { $uninstallKey.Dispose() } }
-            & (Join-Path $install 'wherefrom.exe') --version
+            & $cli --version
             if ($LASTEXITCODE -ne 0) { throw 'Installed executable failed.' }
             $start = [Diagnostics.ProcessStartInfo]::new("$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe", '-NoProfile -Command "wherefrom --version"')
             $start.UseShellExecute = $false
@@ -144,7 +169,9 @@ try {
             $oldHost.Dispose()
             [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKey(
                 "$testRoot\ChromeNativeMessagingHosts\org.wherefrom.provenance")
-            if ($key.GetValue('Path', '', $rawOption) -cne ($original + ';C:\LaterAddition') -or $key.GetValueKind('Path') -ne $kind) { throw 'Uninstall damaged PATH.' }
+            $expectedRestored = $original
+            if (-not $desktopSelected) { $expectedRestored += ';C:\AfterOldRoot' }
+            if ($key.GetValue('Path', '', $rawOption) -cne ($expectedRestored + ';C:\LaterAddition') -or $key.GetValueKind('Path') -ne $kind) { throw 'Uninstall damaged PATH.' }
             if (-not (Test-Path (Join-Path $install 'keep-user-file.txt'))) { throw 'Uninstall deleted an unrelated file.' }
             [IO.File]::Delete((Join-Path $install 'keep-user-file.txt'))
             Write-Output "PASS: $kind bilingual install/reinstall/uninstall, PATH preservation, unrelated-file preservation."
@@ -154,13 +181,23 @@ try {
     try {
         $original = 'C:\Keep;"' + $install.ToUpperInvariant() + '\";C:\Keep2'
         $key.SetValue('Path', $original, [Microsoft.Win32.RegistryValueKind]::String)
+        New-Item -ItemType Directory -Path $install -Force | Out-Null
+        [IO.File]::WriteAllText($legacyCli, 'Unrelated user-owned file')
+        [IO.File]::WriteAllText($legacyShortcut, 'Unrelated user-owned file')
+        $userCli = ';"' + $cliDirectory.ToUpperInvariant() + '\"'
+        $key.SetValue('Path', ($original + $userCli), [Microsoft.Win32.RegistryValueKind]::String)
         Run-Setup
+        if ($key.GetValue('Path', '', $rawOption) -cne ($original + $userCli)) { throw 'Pre-existing PATH changed during install.' }
         Run-Uninstall
-        if ($key.GetValue('Path', '', $rawOption) -cne $original) { throw 'Pre-existing PATH entry changed.' }
+        if ($key.GetValue('Path', '', $rawOption) -cne ($original + $userCli)) { throw 'Pre-existing PATH changed during uninstall.' }
+        foreach ($userFile in @($legacyCli, $legacyShortcut)) {
+            if ([IO.File]::ReadAllText($userFile) -cne 'Unrelated user-owned file') { throw 'Unrelated root file was changed.' }
+            [IO.File]::Delete($userFile)
+        }
         Write-Output 'PASS: pre-existing case/quote/trailing-slash entry is neither duplicated nor removed.'
         $key.DeleteValue('Path')
         Run-Setup
-        if ($key.GetValue('Path') -cne $install) { throw 'Absent PATH install failed.' }
+        if ($key.GetValue('Path') -cne $cliDirectory) { throw 'Absent PATH install failed.' }
         Run-Uninstall
         if ($key.GetValue('Path') -ne '') { throw 'Absent PATH uninstall failed.' }
         Write-Output 'PASS: previously absent user PATH.'

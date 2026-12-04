@@ -25,7 +25,8 @@
   #define ExplorerKey "Software\Classes\*\shell\WhereFrom"
 #endif
 
-#define GuiExe "{app}\GUI\WhereFrom.App.exe"
+#define GuiExe "{app}\WhereFrom Desktop.exe"
+#define LegacyGuiExe "{app}\GUI\WhereFrom.App.exe"
 #ifdef InstallerTest
   #define StartMenuLink "{app}\TestShortcuts\Start Menu\WhereFrom"
   #define DesktopLink "{app}\TestShortcuts\Desktop\WhereFrom"
@@ -75,12 +76,11 @@ Source: "{#PackageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Icons]
-Name: "{#StartMenuLink}"; Filename: "{#GuiExe}"; WorkingDir: "{app}\GUI"; Comment: "{cm:OpenDesktopApp}"
-Name: "{#DesktopLink}"; Filename: "{#GuiExe}"; WorkingDir: "{app}\GUI"; Comment: "{cm:OpenDesktopApp}"; Tasks: desktopicon
-Name: "{app}\WhereFrom (Desktop App)"; Filename: "{#GuiExe}"; WorkingDir: "{app}\GUI"; Comment: "{cm:OpenDesktopApp}"
+Name: "{#StartMenuLink}"; Filename: "{#GuiExe}"; WorkingDir: "{app}"; Comment: "{cm:OpenDesktopApp}"
+Name: "{#DesktopLink}"; Filename: "{#GuiExe}"; WorkingDir: "{app}"; Comment: "{cm:OpenDesktopApp}"; Tasks: desktopicon
 
 [Run]
-Filename: "{#GuiExe}"; Description: "{cm:LaunchProgram,WhereFrom}"; WorkingDir: "{app}\GUI"; Flags: nowait postinstall skipifsilent
+Filename: "{#GuiExe}"; Description: "{cm:LaunchProgram,WhereFrom}"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent
 
 [Messages]
 en.FinishedLabel=Open WhereFrom from the Start menu, or choose to launch it now. For command-line use, open a new terminal and run wherefrom --version.
@@ -123,6 +123,10 @@ const
   EnvKey = '{#EnvironmentKey}';
   StateKey = '{#StateKey}';
   ExplorerKey = '{#ExplorerKey}';
+  UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#Identity}_is1';
+
+var
+  PreviousInstallVersion: String;
 
 function RegOpenKeyEx(hKey: Integer; SubKey: String; Options, Access: LongWord; var Handle: Integer): Integer;
   external 'RegOpenKeyExW@advapi32.dll stdcall';
@@ -161,18 +165,31 @@ begin
     end;
 end;
 
-function WithoutEntry(Value, Entry: String): String;
-var Parts: TArrayOfString; I: Integer; First: Boolean;
+{ Replaces only the recorded entry, preserving user duplicates and empty segments. }
+function ReplacePathEntry(Value, Entry, Replacement: String): String;
+var Parts: TArrayOfString; I, Match: Integer; First: Boolean;
 begin
+  Parts := StringSplit(Value, [';'], stAll);
+  Match := -1;
+  for I := 0 to GetArrayLength(Parts) - 1 do begin
+    if Normalized(Parts[I]) = Normalized(Entry) then begin
+      if Match < 0 then Match := I;
+      if Parts[I] = Entry then begin
+        Match := I;
+        Break;
+      end;
+    end;
+  end;
   Result := '';
   First := True;
-  Parts := StringSplit(Value, [';'], stAll);
-  for I := 0 to GetArrayLength(Parts) - 1 do
-    if Normalized(Parts[I]) <> Normalized(Entry) then begin
+  for I := 0 to GetArrayLength(Parts) - 1 do begin
+    if (I <> Match) or (Replacement <> '') then begin
       if not First then Result := Result + ';';
-      Result := Result + Parts[I];
+      if I = Match then Result := Result + Replacement
+      else Result := Result + Parts[I];
       First := False;
     end;
+  end;
 end;
 
 function PathKind: LongWord;
@@ -202,6 +219,21 @@ begin
   if not OK then RaiseException(CustomMessage('UpdatePathError'));
 end;
 
+procedure RememberPreviousInstall;
+var InstallLocation, UninstallProgram, DisplayVersion: String;
+begin
+  PreviousInstallVersion := '';
+  if not RegQueryStringValue(HKCU, UninstallKey, 'InstallLocation', InstallLocation) or
+     (Normalized(InstallLocation) <> Normalized(ExpandConstant('{app}'))) or
+     not RegQueryStringValue(HKCU, UninstallKey, 'UninstallString', UninstallProgram) then Exit;
+  UninstallProgram := RemoveQuotes(UninstallProgram);
+  if (Normalized(ExtractFileDir(UninstallProgram)) = Normalized(InstallLocation)) and
+     (Pos('unins', Lowercase(ExtractFileName(UninstallProgram))) = 1) and
+     FileExists(UninstallProgram) and
+     RegQueryStringValue(HKCU, UninstallKey, 'DisplayVersion', DisplayVersion) then
+    PreviousInstallVersion := DisplayVersion;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var Kind: LongWord;
 begin
@@ -212,6 +244,7 @@ begin
   end;
   try
     Kind := PathKind;
+    RememberPreviousInstall;
   except
     Result := GetExceptionMessage;
   end;
@@ -285,16 +318,29 @@ begin
   Result := '"' + ExpandConstant('{#GuiExe}') + '" "%1"';
 end;
 
+function LegacyExplorerCommand: String;
+begin
+  Result := '"' + ExpandConstant('{#LegacyGuiExe}') + '" "%1"';
+end;
+
 procedure RegisterExplorer;
-var Command, Existing, Owned, LabelText: String;
+var Command, Existing, Owned, LabelText, LegacyIcon, LegacyMode: String;
 begin
   Command := ExplorerCommand;
   LabelText := CustomMessage('ExplorerLabel');
   { Do not take over an existing user-defined menu. }
   if RegKeyExists(HKCU, ExplorerKey) then begin
-    if not RegQueryStringValue(HKCU, StateKey, 'ExplorerCommand', Owned) or
-       not RegQueryStringValue(HKCU, ExplorerKey + '\command', '', Existing) or
-       (Existing <> Owned) then Exit;
+    if not RegQueryStringValue(HKCU, ExplorerKey + '\command', '', Existing) then Exit;
+    if RegQueryStringValue(HKCU, StateKey, 'ExplorerCommand', Owned) then begin
+      if Existing <> Owned then Exit;
+    end else begin
+      { Only an installed WhereFrom with its exact old command can migrate without state. }
+      if (PreviousInstallVersion = '') or (Existing <> LegacyExplorerCommand) or
+         not RegQueryStringValue(HKCU, ExplorerKey, 'Icon', LegacyIcon) or
+         (Normalized(LegacyIcon) <> Normalized(ExpandConstant('{#LegacyGuiExe}'))) or
+         not RegQueryStringValue(HKCU, ExplorerKey, 'MultiSelectModel', LegacyMode) or
+         (LegacyMode <> 'Single') then Exit;
+    end;
   end;
   if not FileExists(ExpandConstant('{#GuiExe}')) then
     RaiseException(CustomMessage('MissingDesktopApp'));
@@ -333,27 +379,91 @@ begin
   RegDeleteValue(HKCU, StateKey, 'ExplorerCommand');
   RegDeleteValue(HKCU, StateKey, 'ExplorerLabel');
 end;
-procedure CurStepChanged(Step: TSetupStep);
-var Value, Entry: String; Kind: LongWord;
+procedure InstallCliPath;
+var Value, Entry, Root, Owned, Updated: String; Kind: LongWord;
 begin
-  if Step <> ssPostInstall then Exit;
-  Entry := ExpandConstant('{app}');
+  Root := ExpandConstant('{app}');
+  Entry := Root + '\CLI';
   Kind := PathKind;
   Value := '';
   if RegValueExists(HKCU, EnvKey, 'Path') and
      not RegQueryStringValue(HKCU, EnvKey, 'Path', Value) then
     RaiseException(CustomMessage('ReadPathError'));
-  if not HasEntry(Value, Entry) then begin
+
+  if RegQueryStringValue(HKCU, StateKey, 'AddedPath', Owned) and
+     (Normalized(Owned) = Normalized(Root)) then begin
+    if HasEntry(Value, Entry) then begin
+      { The CLI entry already belongs to the user. Only remove our old root entry. }
+      Updated := ReplacePathEntry(Value, Owned, '');
+      if Updated <> Value then WritePath(Updated, Kind);
+      RegDeleteValue(HKCU, StateKey, 'AddedPath');
+      Exit;
+    end;
+    if HasEntry(Value, Owned) then
+      Updated := ReplacePathEntry(Value, Owned, Entry)
+    else if Value = '' then Updated := Entry
+    else Updated := Value + ';' + Entry;
+  end else begin
     { Ownership survives reinstall; a pre-existing entry is never claimed. }
-    if not RegWriteStringValue(HKCU, StateKey, 'AddedPath', Entry) then
-      RaiseException(CustomMessage('RecordPathError'));
-    if Value = '' then Value := Entry
-    else Value := Value + ';' + Entry;
-    WritePath(Value, Kind);
+    if HasEntry(Value, Entry) then Exit;
+    if Value = '' then Updated := Entry
+    else Updated := Value + ';' + Entry;
   end;
+  if not RegWriteStringValue(HKCU, StateKey, 'AddedPath', Entry) then
+    RaiseException(CustomMessage('RecordPathError'));
+  WritePath(Updated, Kind);
+end;
+
+function IsLegacyCli(Path: String): Boolean;
+var Version: String;
+begin
+  Result := GetVersionNumbersString(Path, Version) and
+    ((Version = PreviousInstallVersion) or (Version = PreviousInstallVersion + '.0'));
+#ifdef InstallerTest
+  { The CLI-only test fixture reuses current binaries to exercise the prior Setup script. }
+  if not Result and (PreviousInstallVersion = '0.1.1') then
+    Result := GetSHA256OfFile(Path) = GetSHA256OfFile(ExpandConstant('{app}\CLI\wherefrom.exe'));
+#endif
+end;
+
+procedure RemoveLegacyLayout;
+var Cli, Shortcut, Target, WorkingDir, Arguments: String;
+    Shell, Link: Variant;
+begin
+  if PreviousInstallVersion = '' then Exit;
+  Cli := ExpandConstant('{app}\wherefrom.exe');
+  if FileExists(Cli) then
+    if IsLegacyCli(Cli) then
+      if not DeleteFile(Cli) then
+        Log('Could not remove the obsolete WhereFrom command from the installation root.');
+
+  Shortcut := ExpandConstant('{app}\WhereFrom (Desktop App).lnk');
+  if not FileExists(Shortcut) then Exit;
+  try
+    Shell := CreateOleObject('WScript.Shell');
+    Link := Shell.CreateShortcut(Shortcut);
+    Target := Link.TargetPath;
+    WorkingDir := Link.WorkingDirectory;
+    Arguments := Link.Arguments;
+    if (Normalized(Target) = Normalized(ExpandConstant('{#LegacyGuiExe}'))) and
+       (Normalized(WorkingDir) = Normalized(ExpandConstant('{app}\GUI'))) and
+       (Arguments = '') then
+      if not DeleteFile(Shortcut) then
+        Log('Could not remove the obsolete WhereFrom shortcut.');
+  except
+    { Leave the user's file untouched if it is not a readable WhereFrom shortcut. }
+    Log('Could not establish ownership of the old WhereFrom shortcut.');
+  end;
+end;
+
+procedure CurStepChanged(Step: TSetupStep);
+begin
+  if Step <> ssPostInstall then Exit;
+  InstallCliPath;
   RegisterHost('chrome');
   RegisterHost('edge');
   RegisterExplorer;
+  RemoveLegacyLayout;
 end;
 
 procedure CurUninstallStepChanged(Step: TUninstallStep);
@@ -368,7 +478,7 @@ begin
     if RegValueExists(HKCU, EnvKey, 'Path') then begin
       if not RegQueryStringValue(HKCU, EnvKey, 'Path', Value) then
         RaiseException(CustomMessage('ReadPathError'));
-      WritePath(WithoutEntry(Value, Entry), Kind);
+      WritePath(ReplacePathEntry(Value, Entry, ''), Kind);
     end;
   end;
   RegDeleteValue(HKCU, StateKey, 'AddedPath');
