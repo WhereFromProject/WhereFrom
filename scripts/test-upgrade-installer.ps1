@@ -1,4 +1,7 @@
-param([Parameter(Mandatory = $true)][string]$Compiler)
+param(
+    [Parameter(Mandatory = $true)][string]$Compiler,
+    [string]$LegacyInstallerScript
+)
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
@@ -19,22 +22,29 @@ if ([Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($testRoot)) {
     throw 'Test registry key already exists; refusing to overwrite it.'
 }
 New-Item -ItemType Directory -Path $legacyPackage, $legacyOutput, $newOutput | Out-Null
-Expand-Archive -LiteralPath (Join-Path $repo 'artifacts/WhereFrom-0.4.0-win-x64.zip') -DestinationPath $source
+Expand-Archive -LiteralPath (Join-Path $repo 'artifacts/WhereFrom-0.5.0-win-x64.zip') -DestinationPath $source
 $currentPackage = Join-Path $source 'WhereFrom-win-x64'
 Get-ChildItem -LiteralPath $currentPackage -File |
     Where-Object { $_.Name -notin @('BROWSER-SETUP.txt', 'register-native-host.ps1', 'unregister-native-host.ps1') } |
+    Where-Object { $_.Name -ne 'WhereFrom Desktop.exe' } |
     Copy-Item -Destination $legacyPackage
+Copy-Item -LiteralPath (Join-Path $currentPackage 'CLI\wherefrom.exe') -Destination $legacyPackage
 
 # The published v0.1.1 tag contains the CLI-only installer used as the upgrade baseline.
-$legacyScript = & git -C $repo show 'v0.1.1:installer/WhereFrom.iss'
-if ($LASTEXITCODE -ne 0 -or -not $legacyScript) { throw 'v0.1.1 installer source is unavailable.' }
 $legacyPath = Join-Path $work 'WhereFrom-v0.1.1.iss'
-[IO.File]::WriteAllLines($legacyPath, [string[]]$legacyScript, [Text.UTF8Encoding]::new($false))
+if ($LegacyInstallerScript) {
+    # Lets an offline test guest use the exact tag source without installing Git.
+    Copy-Item -LiteralPath $LegacyInstallerScript -Destination $legacyPath
+} else {
+    $legacyScript = & git -C $repo show 'v0.1.1:installer/WhereFrom.iss'
+    if ($LASTEXITCODE -ne 0 -or -not $legacyScript) { throw 'v0.1.1 installer source is unavailable.' }
+    [IO.File]::WriteAllLines($legacyPath, [string[]]$legacyScript, [Text.UTF8Encoding]::new($false))
+}
 & $Compiler '/DInstallerTest' "/DPackageDir=$legacyPackage" "/DOutputDir=$legacyOutput" $legacyPath | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Legacy installer compilation failed.' }
 $extensionId = & (Join-Path $repo 'scripts/get-extension-id.ps1') -Manifest (Join-Path $currentPackage 'extension/manifest.json')
 & $Compiler '/DInstallerTest' "/DPackageDir=$currentPackage" "/DOutputDir=$newOutput" "/DExtensionId=$extensionId" (Join-Path $repo 'installer/WhereFrom.iss') | Out-Null
-if ($LASTEXITCODE -ne 0) { throw 'v0.4.0 installer compilation failed.' }
+if ($LASTEXITCODE -ne 0) { throw 'v0.5.0 installer compilation failed.' }
 
 function Run-Setup([string]$Path, [bool]$First) {
     $arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')
@@ -59,22 +69,23 @@ try {
             throw 'Upgrade did not retain the installation directory.'
         }
     } finally { if ($null -ne $uninstall) { $uninstall.Dispose() } }
-    foreach ($relative in @('GUI\WhereFrom.App.exe', 'NativeHost\WhereFrom.NativeHost.exe',
+    if (Test-Path -LiteralPath (Join-Path $install 'wherefrom.exe')) { throw 'Legacy root CLI was not removed during upgrade.' }
+    foreach ($relative in @('WhereFrom Desktop.exe', 'GUI\WhereFrom.App.exe', 'CLI\wherefrom.exe', 'NativeHost\WhereFrom.NativeHost.exe',
         'NativeHost\native-host-allowlist.json', 'extension\manifest.json')) {
         if (-not (Test-Path -LiteralPath (Join-Path $install $relative))) { throw "Upgrade missing $relative" }
     }
     $menuCommand = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("$testRoot\Classes\*\shell\WhereFrom\command")
     try {
-        $expectedCommand = '"' + (Join-Path $install 'GUI\WhereFrom.App.exe') + '" "%1"'
+        $expectedCommand = '"' + (Join-Path $install 'WhereFrom Desktop.exe') + '" "%1"'
         if ($null -eq $menuCommand -or $menuCommand.GetValue('') -cne $expectedCommand) {
             throw 'Upgrade did not register the Explorer file menu.'
         }
     } finally { if ($null -ne $menuCommand) { $menuCommand.Dispose() } }
     $envKey = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("$testRoot\Environment")
     try {
-        if ($envKey.GetValue('Path') -cne ('C:\Keep;' + $install)) { throw 'Upgrade duplicated or lost PATH.' }
+        if ($envKey.GetValue('Path') -cne ('C:\Keep;' + (Join-Path $install 'CLI'))) { throw 'Upgrade duplicated or lost PATH.' }
     } finally { $envKey.Dispose() }
-    & (Join-Path $install 'wherefrom.exe') --version
+    & (Join-Path $install 'CLI\wherefrom.exe') --version
     if ($LASTEXITCODE -ne 0) { throw 'CLI failed after upgrade.' }
     Write-Output 'PASS: v0.1.1 CLI-only install upgraded in place with GUI, Native Host, and extension.'
 }

@@ -93,7 +93,7 @@ dotnet restore WhereFrom.sln
 dotnet test WhereFrom.sln -c Release -p:Platform=x64
 node --test extension/test/worker.test.js
 ./scripts/publish.ps1
-./scripts/check-repository-hygiene.ps1 -Package artifacts/WhereFrom-0.4.0-win-x64.zip
+./scripts/check-repository-hygiene.ps1 -Package artifacts/WhereFrom-0.5.0-win-x64.zip
 ./scripts/build-installer.ps1
 ```
 

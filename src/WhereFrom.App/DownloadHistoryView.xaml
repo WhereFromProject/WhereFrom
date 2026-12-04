@@ -1,7 +1,7 @@
 <UserControl x:Class="WhereFrom.App.DownloadHistoryView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Grid Margin="22,16,22,14">
+    <Grid Margin="24,22,24,18">
         <Grid x:Name="ListPanel">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
@@ -9,63 +9,96 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
             <StackPanel Margin="0,0,0,12">
-                <TextBlock Text="下载记录" FontSize="28" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                <TextBlock Text="搜索 WhereFrom 保存在本机的下载记录。" Foreground="{StaticResource MutedBrush}"
+                <TextBlock Text="{StaticResource HistoryTitle}" FontSize="30" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                <TextBlock Text="{StaticResource HistoryIntro}" Foreground="{StaticResource MutedBrush}"
                            TextWrapping="Wrap" Margin="0,0,0,12"/>
-                <DockPanel Margin="0,0,0,8">
-                    <Label Content="搜索 (_S)" Target="{Binding ElementName=SearchBox}" VerticalAlignment="Center"/>
-                    <Button Content="刷新" DockPanel.Dock="Right" Click="Refresh_Click" Margin="8,0,0,0" Padding="12,5"
-                            KeyboardNavigation.TabIndex="3"/>
-                    <TextBox x:Name="SearchBox" AutomationProperties.Name="按文件名或来源域名搜索"
-                             TextChanged="SearchBox_TextChanged" PreviewKeyDown="SearchBox_PreviewKeyDown"
-                             Padding="9,6" BorderBrush="{StaticResource BorderBrush}" VerticalContentAlignment="Center" KeyboardNavigation.TabIndex="0"/>
-                </DockPanel>
-                <WrapPanel>
-                    <Label Content="浏览器 (_B)" Target="{Binding ElementName=BrowserFilter}"/>
-                    <ComboBox x:Name="BrowserFilter" AutomationProperties.Name="浏览器筛选"
-                              SelectedIndex="0" MinWidth="90" Margin="0,0,12,0"
-                              SelectionChanged="Filter_SelectionChanged" KeyboardNavigation.TabIndex="1">
-                        <ComboBoxItem Content="全部"/>
-                        <ComboBoxItem Content="Chrome" Tag="chrome"/>
-                        <ComboBoxItem Content="Edge" Tag="edge"/>
-                    </ComboBox>
-                    <Label Content="下载时间 (_T)" Target="{Binding ElementName=TimeFilter}"/>
-                    <ComboBox x:Name="TimeFilter" AutomationProperties.Name="下载时间筛选"
-                              SelectedIndex="0" MinWidth="100"
-                              SelectionChanged="Filter_SelectionChanged" KeyboardNavigation.TabIndex="2">
-                        <ComboBoxItem Content="不限"/>
-                        <ComboBoxItem Content="今天" Tag="1"/>
-                        <ComboBoxItem Content="最近 7 天" Tag="7"/>
-                        <ComboBoxItem Content="最近 30 天" Tag="30"/>
-                    </ComboBox>
-                </WrapPanel>
+                <Border Style="{StaticResource PanelCard}" CornerRadius="13" Padding="12">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,8">
+                            <Label Content="{StaticResource SearchAccess}" Target="{Binding ElementName=SearchBox}" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                            <Button Content="{StaticResource Refresh}" DockPanel.Dock="Right" Click="Refresh_Click" Margin="8,0,0,0" Padding="12,5"
+                                    KeyboardNavigation.TabIndex="3"/>
+                            <TextBox x:Name="SearchBox" AutomationProperties.Name="{StaticResource SearchFilesDomains}"
+                                     TextChanged="SearchBox_TextChanged" PreviewKeyDown="SearchBox_PreviewKeyDown"
+                                     Style="{StaticResource FieldStyle}" VerticalContentAlignment="Center" KeyboardNavigation.TabIndex="0"/>
+                        </DockPanel>
+                        <WrapPanel>
+                            <Label Content="{StaticResource BrowserAccess}" Target="{Binding ElementName=BrowserFilter}" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="BrowserFilter" AutomationProperties.Name="{StaticResource BrowserFilter}"
+                                      SelectedIndex="0" MinWidth="110" Margin="0,2,12,2"
+                                      SelectionChanged="Filter_SelectionChanged" KeyboardNavigation.TabIndex="1">
+                                <ComboBoxItem Content="{StaticResource AnyBrowser}"/>
+                                <ComboBoxItem Content="Chrome" Tag="chrome"/>
+                                <ComboBoxItem Content="Edge" Tag="edge"/>
+                            </ComboBox>
+                            <Label Content="{StaticResource DateAccess}" Target="{Binding ElementName=TimeFilter}" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="TimeFilter" AutomationProperties.Name="{StaticResource DateFilter}"
+                                      SelectedIndex="0" MinWidth="122" Margin="0,2,0,2"
+                                      SelectionChanged="Filter_SelectionChanged" KeyboardNavigation.TabIndex="2">
+                                <ComboBoxItem Content="{StaticResource AnyDate}"/>
+                                <ComboBoxItem Content="{StaticResource Today}" Tag="1"/>
+                                <ComboBoxItem Content="{StaticResource Last7Days}" Tag="7"/>
+                                <ComboBoxItem Content="{StaticResource Last30Days}" Tag="30"/>
+                            </ComboBox>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
             </StackPanel>
-            <ListView Grid.Row="1" x:Name="HistoryList" AutomationProperties.Name="下载记录"
-                      PreviewKeyDown="HistoryList_PreviewKeyDown"
-                      BorderBrush="{StaticResource BorderBrush}" Background="{StaticResource SurfaceBrush}"
-                      KeyboardNavigation.TabIndex="4"
-                      ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
-                <ListView.View>
-                    <GridView AllowsColumnReorder="False">
-                        <GridViewColumn Header="文件名" Width="172" DisplayMemberBinding="{Binding FileName}"/>
-                        <GridViewColumn Header="来源域名" Width="145" DisplayMemberBinding="{Binding Domain}"/>
-                        <GridViewColumn Header="浏览器" Width="65" DisplayMemberBinding="{Binding Browser}"/>
-                        <GridViewColumn Header="下载时间" Width="135" DisplayMemberBinding="{Binding Completed}"/>
-                    </GridView>
-                </ListView.View>
-                <ListView.ItemContainerStyle>
-                    <Style TargetType="ListViewItem">
-                        <Setter Property="MinHeight" Value="34"/>
-                        <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}"/>
-                        <EventSetter Event="PreviewMouseLeftButtonUp" Handler="HistoryRow_PreviewMouseLeftButtonUp"/>
-                    </Style>
-                </ListView.ItemContainerStyle>
-            </ListView>
+            <Border Grid.Row="1" Style="{StaticResource PanelCard}" Padding="1" CornerRadius="13">
+                <ListView x:Name="HistoryList" AutomationProperties.Name="{StaticResource HistoryTitle}"
+                          PreviewKeyDown="HistoryList_PreviewKeyDown"
+                          BorderThickness="0" Background="{StaticResource SurfaceBrush}"
+                          KeyboardNavigation.TabIndex="4"
+                          ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                    <ListView.View>
+                        <GridView AllowsColumnReorder="False" ColumnHeaderContainerStyle="{StaticResource HistoryTableHeading}">
+                            <GridViewColumn Header="{StaticResource FileName}" Width="241">
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding FileName}" ToolTip="{Binding FileName}"
+                                                   Style="{StaticResource TableText}"/>
+                                    </DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
+                            <GridViewColumn Header="{StaticResource SourceDomain}" Width="199">
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Domain}" ToolTip="{Binding Domain}"
+                                                   Style="{StaticResource TableText}"/>
+                                    </DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
+                            <GridViewColumn Header="{StaticResource Browser}" Width="91">
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Browser}" ToolTip="{Binding Browser}"
+                                                   Style="{StaticResource TableText}"/>
+                                    </DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
+                            <GridViewColumn Header="{StaticResource DownloadTime}" Width="156">
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Completed}" ToolTip="{Binding Completed}"
+                                                   Style="{StaticResource TableText}"/>
+                                    </DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
+                        </GridView>
+                    </ListView.View>
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem" BasedOn="{StaticResource HistoryRow}">
+                            <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}"/>
+                            <EventSetter Event="PreviewMouseLeftButtonUp" Handler="HistoryRow_PreviewMouseLeftButtonUp"/>
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                </ListView>
+            </Border>
             <DockPanel Grid.Row="2" Margin="0,10,0,0">
-                <Button x:Name="LoadMoreButton" Content="加载更多" DockPanel.Dock="Right"
+                <Button x:Name="LoadMoreButton" Content="{StaticResource LoadMore}" DockPanel.Dock="Right"
                         Padding="12,5" Click="LoadMore_Click" Visibility="Collapsed"/>
-                <Button x:Name="FileTabButton" Content="查文件" DockPanel.Dock="Right"
+                <Button x:Name="FileTabButton" Content="{StaticResource FileTabTitle}" DockPanel.Dock="Right"
                         Padding="12,5" Click="FileTab_Click" Visibility="Collapsed"/>
                 <TextBlock x:Name="ListStatus" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" VerticalAlignment="Center"
                            AutomationProperties.LiveSetting="Polite"/>
@@ -76,8 +109,8 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
-            <Button x:Name="BackButton" Content="返回下载记录" Click="Back_Click"
-                    HorizontalAlignment="Left" Padding="10,5" Margin="0,0,0,10"/>
+            <Button x:Name="BackButton" Content="{StaticResource BackToHistory}" Click="Back_Click"
+                    Style="{StaticResource QuietButton}" HorizontalAlignment="Left" Padding="10,5" Margin="0,0,0,10"/>
             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                 <Border Style="{StaticResource PanelCard}">
                     <StackPanel>
@@ -85,9 +118,9 @@
                         <TextBlock x:Name="DetailSummary" Margin="0,6,0,12" TextWrapping="Wrap"/>
                         <TextBlock x:Name="DetailPathStatus" Margin="0,0,0,12" TextWrapping="Wrap"
                                    AutomationProperties.LiveSetting="Polite"/>
-                        <Expander x:Name="DetailFields" Header="原路径与网址">
+                        <Expander x:Name="DetailFields" Header="{StaticResource OriginalPathAndUrls}">
                             <TextBox x:Name="DetailValues" IsReadOnly="True" TextWrapping="Wrap"
-                                     AutomationProperties.Name="下载记录的原路径和网址" Padding="6"/>
+                                     AutomationProperties.Name="{StaticResource OriginalPathAndUrlsName}" Style="{StaticResource FieldStyle}" Background="{StaticResource PageBrush}"/>
                         </Expander>
                     </StackPanel>
                 </Border>

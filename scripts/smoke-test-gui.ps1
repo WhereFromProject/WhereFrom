@@ -23,9 +23,9 @@ try {
         Start-Sleep -Milliseconds 250
         $process.Refresh()
         if ($process.HasExited) { throw "GUI exited before creating a window (code $($process.ExitCode))." }
-        if ($process.MainWindowHandle -ne 0) { break }
+        if ($process.MainWindowHandle -ne 0 -and $process.MainWindowTitle -eq 'WhereFrom') { break }
     } while ([DateTime]::UtcNow -lt $deadline)
-    if ($process.MainWindowHandle -eq 0) { throw 'GUI did not create a window within 30 seconds.' }
+    if ($process.MainWindowHandle -eq 0 -or $process.MainWindowTitle -ne 'WhereFrom') { throw 'The WhereFrom application window did not open within 30 seconds.' }
     Start-Sleep -Seconds 2
     $process.Refresh()
     if ($process.HasExited) { throw "GUI exited after activation (code $($process.ExitCode))." }

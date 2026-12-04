@@ -9,6 +9,7 @@ using System.Windows.Input;
 using Microsoft.Data.Sqlite;
 using WhereFrom.Platform.Windows;
 using WhereFrom.Storage;
+using static WhereFrom.App.UiLanguage;
 
 namespace WhereFrom.App;
 
@@ -73,7 +74,7 @@ public partial class DownloadHistoryView : UserControl
         var filter = currentFilter;
         LoadMoreButton.IsEnabled = false;
         FileTabButton.Visibility = Visibility.Collapsed;
-        ListStatus.Text = "正在读取下载记录…";
+        ListStatus.Text = T("HistoryLoading");
 
         try
         {
@@ -86,9 +87,9 @@ public partial class DownloadHistoryView : UserControl
                 rows.Add(new(entry));
             next = page.Next;
             var isFiltered = filter.Search.Length > 0 || filter.Browser is not null || filter.Since is not null;
-            ListStatus.Text = rows.Count > 0 ? $"已显示 {rows.Count} 条记录"
-                : isFiltered ? "没有符合搜索条件的记录"
-                : "暂无下载记录。这里显示 WhereFrom 已捕获的下载。";
+            ListStatus.Text = rows.Count > 0 ? T("RecordsShown", rows.Count)
+                : isFiltered ? T("NoHistoryMatches")
+                : T("EmptyHistory");
             FileTabButton.Visibility = rows.Count == 0 && !isFiltered
                 ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -99,7 +100,7 @@ public partial class DownloadHistoryView : UserControl
             or InvalidDataException or FormatException)
         {
             if (!token.IsCancellationRequested)
-                ListStatus.Text = "下载记录读取失败。可点击刷新重试。";
+                ListStatus.Text = T("HistoryReadFailed");
         }
         finally
         {
@@ -156,10 +157,13 @@ public partial class DownloadHistoryView : UserControl
         var download = row.Entry.Download;
         DetailName.Text = row.FileName;
         DetailSummary.Text = $"{row.Domain}  ·  {row.Browser}  ·  {row.Completed}";
-        DetailPathStatus.Text = "正在检查原路径…";
+        DetailPathStatus.Text = T("CheckingOriginalPath");
         DetailFields.IsExpanded = false;
-        DetailValues.Text = $"原路径  {download.Path}\n初始网址  {download.InitialUrl ?? "未记录"}"
-            + $"\n最终网址  {download.FinalUrl ?? "未记录"}\n引用页面  {download.ReferrerUrl ?? "未记录"}";
+        DetailValues.Text = string.Join(Environment.NewLine,
+            $"{T("OriginalPathLabel")}: {download.Path}",
+            $"{T("InitialUrl")}: {download.InitialUrl ?? T("NotRecorded")}",
+            $"{T("FinalUrl")}: {download.FinalUrl ?? T("NotRecorded")}",
+            $"{T("ReferrerPage")}: {download.ReferrerUrl ?? T("NotRecorded")}");
         ListPanel.Visibility = Visibility.Collapsed;
         DetailPanel.Visibility = Visibility.Visible;
         BackButton.Focus();
@@ -171,11 +175,11 @@ public partial class DownloadHistoryView : UserControl
             return;
         DetailPathStatus.Text = status switch
         {
-            OriginalDownloadPathStatus.Unavailable => "原路径当前不可用。这里显示当时的下载记录。",
-            OriginalDownloadPathStatus.DifferentFile => "原路径上的文件已变化。此历史记录不属于当前文件。",
-            OriginalDownloadPathStatus.DirectMatch => "原路径、大小、修改时间和内容均匹配。相同内容仍可能来自副本。",
-            OriginalDownloadPathStatus.Possible => "原路径存在。大小和修改时间相符，可能关联，内容未经验证。",
-            _ => "无法验证原路径上的文件。这里显示当时的下载记录。"
+            OriginalDownloadPathStatus.Unavailable => T("PathUnavailable"),
+            OriginalDownloadPathStatus.DifferentFile => T("PathDifferent"),
+            OriginalDownloadPathStatus.DirectMatch => T("PathDirectMatch"),
+            OriginalDownloadPathStatus.Possible => T("PathPossible"),
+            _ => T("PathUnknown")
         };
     }
 
@@ -205,7 +209,7 @@ public partial class DownloadHistoryView : UserControl
     private sealed record HistoryRow(DownloadHistoryEntry Entry)
     {
         public string FileName => Entry.FileName;
-        public string Domain => Entry.SourceDomain ?? "未记录";
+        public string Domain => Entry.SourceDomain ?? T("NotRecorded");
         public string Browser => Entry.Download.Browser switch
         {
             "chrome" => "Chrome",
@@ -213,6 +217,6 @@ public partial class DownloadHistoryView : UserControl
             var browser => browser
         };
         public string Completed => Entry.Download.CompletedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
-        public string AccessibleName => $"{FileName}，{Domain}，{Browser}，{Completed}";
+        public string AccessibleName => $"{FileName}, {Domain}, {Browser}, {Completed}";
     }
 }

@@ -8,11 +8,13 @@ using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using Microsoft.Data.Sqlite;
 using Microsoft.Win32;
 using WhereFrom.Core;
 using WhereFrom.Platform.Windows;
 using WhereFrom.Storage;
+using static WhereFrom.App.UiLanguage;
 
 namespace WhereFrom.App;
 
@@ -24,6 +26,8 @@ public partial class MainWindow : Window
         AppContext.BaseDirectory, "..", "BROWSER-SETUP.txt"));
     private bool isProcessing;
     private bool isCheckingHistory;
+    private Lookup[]? batch;
+    private Lookup? openResult;
 
     public MainWindow() : this(new DownloadStore(DownloadStore.DefaultPath))
     {
@@ -34,22 +38,67 @@ public partial class MainWindow : Window
         this.store = store;
         query = new(new WindowsZoneProvider(), store);
         InitializeComponent();
+        Language = System.Windows.Markup.XmlLanguage.GetLanguage(UiLanguage.Current);
+        LanguagePicker.SelectedIndex = UiLanguage.Current == "zh-CN" ? 1 : 0;
         if (File.Exists(browserGuidePath))
             BrowserGuideButton.Visibility = Visibility.Visible;
         else
-            BrowserGuideStatus.Text = "安装版和便携包提供 BROWSER-SETUP.txt。";
+            BrowserGuideStatus.Text = T("GuideMissing");
         HistoryView.Configure(store, query);
         Loaded += async (_, _) => await RefreshHistoryAvailabilityAsync();
         Activated += async (_, _) => await RefreshHistoryAvailabilityAsync();
         HistoryView.FileTabRequested += (_, _) =>
         {
             FileTab.IsSelected = true;
-            (ResultScroll.Visibility == Visibility.Visible ? ChangeFileButton : SelectFileButton).Focus();
+            if (ResultScroll.Visibility == Visibility.Visible)
+                ChangeFileButton.Focus();
+            else if (BatchPanel.Visibility == Visibility.Visible)
+                BatchResults.Focus();
+            else
+                SelectFileButton.Focus();
         };
         Closed += (_, _) => HistoryView.CancelSearch();
     }
 
-    public void OpenStartupFile(string path) => _ = InspectFileAsync(path);
+    private void LanguagePicker_SelectionChanged(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || LanguagePicker.SelectedItem is not ComboBoxItem { Tag: string selected }
+            || selected == UiLanguage.Current)
+            return;
+
+        if (!UiLanguage.TryChange(selected))
+        {
+            LanguagePicker.SelectedIndex = UiLanguage.Current == "zh-CN" ? 1 : 0;
+            LanguageStatus.Text = T("LanguageSaveFailed");
+            LanguageStatus.Visibility = Visibility.Visible;
+            return;
+        }
+
+        // Rebuild from the selected dictionary, preserving position, the open file and the settings tab.
+        var app = Application.Current;
+        var replacement = new MainWindow(store)
+        {
+            Left = RestoreBounds.Left,
+            Top = RestoreBounds.Top,
+            Width = RestoreBounds.Width,
+            Height = RestoreBounds.Height,
+            WindowState = WindowState,
+            WindowStartupLocation = WindowStartupLocation.Manual
+        };
+        replacement.SettingsTab.IsSelected = true;
+        app.MainWindow = replacement;
+        replacement.Show();
+        if (batch is not null)
+        {
+            replacement.ShowBatch(batch);
+            replacement.BatchResults.SelectedIndex = BatchResults.SelectedIndex;
+        }
+        if (openResult is not null)
+            replacement.ShowDetail(openResult);
+        Close();
+    }
+
+    public void OpenStartupFile(string path) => _ = InspectPathsAsync([path]);
 
     private void Navigation_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -73,11 +122,11 @@ public partial class MainWindow : Window
                 HistoryTab.Visibility = hasRecords ? Visibility.Visible : Visibility.Collapsed;
             OpenHistoryButton.Visibility = hasRecords ? Visibility.Visible : Visibility.Collapsed;
             HistoryAvailabilityStatus.Text = hasRecords
-                ? "本机已有下载记录。" : "本机尚无下载记录。完成一次新下载后可在这里检查。";
+                ? T("HistoryPresent") : T("HistoryEmptyLocal");
         }
         catch (Exception error) when (error is SqliteException or IOException or UnauthorizedAccessException)
         {
-            HistoryAvailabilityStatus.Text = "无法读取本机下载记录，可以重试。查文件仍可使用。";
+            HistoryAvailabilityStatus.Text = T("HistoryLocalError");
         }
         finally
         {
@@ -101,21 +150,23 @@ public partial class MainWindow : Window
         }
         catch (Exception error) when (error is Win32Exception or InvalidOperationException)
         {
-            BrowserGuideStatus.Text = "无法打开说明，请在安装目录或便携包中查看 BROWSER-SETUP.txt。";
+            BrowserGuideStatus.Text = T("GuideOpenFailed");
         }
     }
 
     private async void SelectFileButton_Click(object sender, RoutedEventArgs e)
     {
+        if (isProcessing)
+            return;
         try
         {
-            var picker = new OpenFileDialog { Filter = "所有文件|*.*", Multiselect = false };
+            var picker = new OpenFileDialog { Filter = T("FileDialogFilter"), Multiselect = true };
             if (picker.ShowDialog(this) == true)
-                await InspectFileAsync(picker.FileName);
+                await InspectPathsAsync(picker.FileNames);
         }
         catch (ExternalException)
         {
-            ActionStatus.Text = "无法打开文件选择器。";
+            ActionStatus.Text = T("FilePickerFailed");
         }
     }
 
@@ -133,48 +184,190 @@ public partial class MainWindow : Window
             return;
         FileTab.IsSelected = true;
         if (!e.Data.GetDataPresent(DataFormats.FileDrop)
-            || e.Data.GetData(DataFormats.FileDrop) is not string[] { Length: 1 } paths)
+            || e.Data.GetData(DataFormats.FileDrop) is not string[] { Length: > 0 } paths)
         {
-            ActionStatus.Text = "请拖入一个本地文件。";
+            ActionStatus.Text = T("BatchLocalFiles");
             return;
         }
-        await InspectFileAsync(paths[0]);
+        await InspectPathsAsync(paths);
     }
 
-    private async Task InspectFileAsync(string path)
+    private async Task InspectPathsAsync(string[] paths)
     {
-        if (isProcessing)
+        if (isProcessing || paths.Length == 0)
             return;
-        FileTab.IsSelected = true;
+
         isProcessing = true;
-        SelectFileButton.IsEnabled = false;
-        ChangeFileButton.IsEnabled = false;
-        DropPanel.Visibility = Visibility.Collapsed;
-        ResultScroll.Visibility = Visibility.Visible;
-        ResultScroll.ScrollToTop();
-        EvidencePanel.Visibility = Visibility.Collapsed;
-        FileNameText.Text = Path.GetFileName(path) is { Length: > 0 } name ? name : "文件查询";
-        SourceSummary.Text = "";
-        TimeSummary.Text = "";
-        ResultStatus.Text = "正在读取来源…";
+        SelectFileButton.IsEnabled = ChangeFileButton.IsEnabled = ChangeBatchButton.IsEnabled = LanguagePicker.IsEnabled = false;
+        FileTab.IsSelected = true;
         ActionStatus.Text = "";
+        batch = null;
+        openResult = null;
+        if (paths.Length == 1)
+        {
+            PrepareDetail(paths[0]);
+            ResultStatus.Text = T("ReadingSource");
+        }
+        else
+        {
+            ShowBatchPanel();
+            BatchResults.ItemsSource = null;
+            BatchStatus.Text = T("BatchChecking", paths.Length);
+        }
 
         try
         {
-            var (report, raw) = await Task.Run(() => query.InspectWithWindowsMetadata(path));
-            DisplayResult(report, raw);
+            // Use the same read-only query for each path; it reports individual errors.
+            // There is no directory traversal and no browser extension requirement.
+            var results = await Task.Run(() => paths.Select(ReadLookup).ToArray());
+            if (results.Length == 1)
+                ShowDetail(results[0]);
+            else
+                ShowBatch(results);
+        }
+        finally
+        {
+            SelectFileButton.IsEnabled = ChangeFileButton.IsEnabled = ChangeBatchButton.IsEnabled = LanguagePicker.IsEnabled = true;
+            isProcessing = false;
+        }
+    }
+
+    private Lookup ReadLookup(string path)
+    {
+        try
+        {
+            var (report, raw) = query.InspectWithWindowsMetadata(path);
+            return new(path, report, raw);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException
             or ArgumentException or NotSupportedException)
         {
-            ResultStatus.Text = "读取失败，无法查看此文件的来源。";
+            return new(path, null, null);
         }
-        finally
+    }
+
+    private void PrepareDetail(string path)
+    {
+        DropPanel.Visibility = BatchPanel.Visibility = Visibility.Collapsed;
+        ResultScroll.Visibility = Visibility.Visible;
+        BackToBatchButton.Visibility = batch is null ? Visibility.Collapsed : Visibility.Visible;
+        ResultScroll.ScrollToTop();
+        EvidencePanel.Visibility = Visibility.Collapsed;
+        FileNameText.Text = Path.GetFileName(path) is { Length: > 0 } name ? name : T("FileCheck");
+        SourceSummary.Text = TimeSummary.Text = "";
+    }
+
+    private void ShowDetail(Lookup lookup)
+    {
+        openResult = lookup;
+        PrepareDetail(lookup.Path);
+        if (lookup.Report is { } report)
+            DisplayResult(report, lookup.Raw);
+        else
+            ResultStatus.Text = T("FileReadError");
+    }
+
+    private void ShowBatchPanel()
+    {
+        DropPanel.Visibility = ResultScroll.Visibility = Visibility.Collapsed;
+        BatchPanel.Visibility = Visibility.Visible;
+    }
+
+    private void ShowBatch(Lookup[] results)
+    {
+        batch = results;
+        openResult = null;
+        ShowBatchPanel();
+        BatchResults.ItemsSource = results.Select(DescribeBatchRow).ToArray();
+        BatchStatus.Text = T("BatchChecked", results.Length);
+    }
+
+    private static BatchRow DescribeBatchRow(Lookup lookup)
+    {
+        var domain = "";
+        var status = "ReadFailed";
+        if (lookup.Report is { } report && report.Windows.Status is not (
+            ProvenanceReadStatus.FileNotFound or ProvenanceReadStatus.AccessDenied
+            or ProvenanceReadStatus.InvalidPath or ProvenanceReadStatus.NotAFile))
         {
-            SelectFileButton.IsEnabled = true;
-            ChangeFileButton.IsEnabled = true;
-            isProcessing = false;
+            var source = ProvenanceUrlSanitizer.GetHttpDomain(report.Windows.SourceUrl)
+                ?? ProvenanceUrlSanitizer.GetHttpDomain(report.BrowserSourceUrl);
+            var referrer = ProvenanceUrlSanitizer.GetHttpDomain(report.Windows.ReferrerUrl)
+                ?? ProvenanceUrlSanitizer.GetHttpDomain(report.LatestBrowserDownload?.ReferrerUrl);
+            if (source is not null)
+                (domain, status) = (source, report.HasConflict ? "BatchSourceConflict" : "SourceFound");
+            else if (referrer is not null)
+                (domain, status) = (referrer, "BatchReferrerOnly");
+            else if (report.Windows.Zone is not null)
+                status = "BatchZoneOnly";
+            else if (report.PossibleBrowserDownloads.Count > 0)
+                status = "BatchPossible";
+            else if (report.Windows.Status != ProvenanceReadStatus.ReadFailed && report.BrowserError is null)
+                status = "NoEvidence";
         }
+
+        var fileName = Path.GetFileName(Path.TrimEndingDirectorySeparator(lookup.Path));
+        return new(lookup, string.IsNullOrEmpty(fileName) ? lookup.Path : fileName,
+            domain.Length == 0 ? "—" : domain, T(status), status);
+    }
+
+    private void BackToBatch_Click(object sender, RoutedEventArgs e)
+    {
+        if (batch is null)
+            return;
+        openResult = null;
+        ActionStatus.Text = "";
+        ShowBatchPanel();
+        BatchResults.Focus();
+    }
+
+    private void ViewBatchDetails_Click(object sender, RoutedEventArgs e) => OpenSelectedBatchRow();
+
+    private void BatchResults_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (!e.WidthChanged || sender is not DataGrid { Columns.Count: 3 } table)
+            return;
+
+        // Fit the three visible columns to the table, leaving room for the vertical scrollbar.
+        var available = Math.Floor(e.NewSize.Width - SystemParameters.VerticalScrollBarWidth - 2);
+        var minimum = table.Columns.Sum(column => column.MinWidth);
+        var extra = Math.Max(0, available - minimum);
+        double[] shares = [0.40, 0.30, 0.30];
+        for (var i = 0; i < shares.Length; i++)
+            table.Columns[i].Width = new DataGridLength(table.Columns[i].MinWidth + Math.Floor(extra * shares[i]));
+    }
+
+    private void BatchResults_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject origin
+            && ItemsControl.ContainerFromElement(BatchResults, origin) is DataGridRow { Item: BatchRow row })
+        {
+            ShowDetail(row.Lookup);
+            e.Handled = true;
+        }
+    }
+
+    private void BatchResults_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && BatchResults.SelectedItem is BatchRow)
+        {
+            e.Handled = true;
+            OpenSelectedBatchRow();
+        }
+    }
+
+    private void OpenSelectedBatchRow()
+    {
+        if (BatchResults.SelectedItem is BatchRow row)
+            ShowDetail(row.Lookup);
+    }
+
+    private sealed record Lookup(string Path, ProvenanceReport? Report, string? Raw);
+
+    private sealed record BatchRow(Lookup Lookup, string FileName, string Domain, string Status, string StatusKey)
+    {
+        public string Path => Lookup.Path;
+        public string AccessibleName => $"{FileName}, {Domain}, {Status}";
     }
 
     private void DisplayResult(ProvenanceReport report, string? raw)
@@ -185,52 +378,52 @@ public partial class MainWindow : Window
             ProvenanceUrlSanitizer.GetHttpDomain(download.FinalUrl ?? download.InitialUrl));
         var domains = browserDomains.Prepend(windowsDomain).OfType<string>()
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        SourceSummary.Text = domains.Length == 0 ? "" : $"来源域名：{string.Join("  ·  ", domains)}";
+        SourceSummary.Text = domains.Length == 0 ? "" : T("SourceDomainsFormat", string.Join("  ·  ", domains));
         TimeSummary.Text = report.LatestBrowserDownload is { } latest
-            ? $"下载时间  {FormatTime(latest.CompletedAt)}"
+            ? T("DownloadTimeFormat", FormatTime(latest.CompletedAt))
             : report.PossibleBrowserDownloads.FirstOrDefault() is { } possible
-                ? $"可能关联记录的下载时间  {FormatTime(possible.CompletedAt)}" : "";
+                ? T("PossibleTimeFormat", FormatTime(possible.CompletedAt)) : "";
         ResultStatus.Text = windows.Status switch
         {
-            ProvenanceReadStatus.FileNotFound => "文件未找到",
-            ProvenanceReadStatus.NotAFile => "请选择文件。当前路径是目录。",
-            ProvenanceReadStatus.InvalidPath => "文件路径无效",
-            ProvenanceReadStatus.AccessDenied => "读取失败。没有权限访问文件。",
-            _ when report.HasConflict => "Windows 与浏览器的来源记录不一致",
+            ProvenanceReadStatus.FileNotFound => T("FileNotFound"),
+            ProvenanceReadStatus.NotAFile => T("NotAFile"),
+            ProvenanceReadStatus.InvalidPath => T("InvalidPath"),
+            ProvenanceReadStatus.AccessDenied => T("AccessDenied"),
+            _ when report.HasConflict => T("SourceConflict"),
             _ => report.Completeness switch
             {
-                "sourceUrl" => "已找到来源网址",
-                _ when report.ReferrerUrl is not null => "仅记录了引用页面，没有直接的下载地址",
-                _ when windows.Status == ProvenanceReadStatus.ReadFailed => "读取失败，无法判断来源",
-                "zoneOnly" => "只有 Windows 区域信息，没有来源网址",
-                "possible" => "来源未确认。找到可能关联的浏览器记录。",
-                "readFailed" => "部分记录读取失败，无法确认来源",
-                _ => "未找到来源线索"
+                "sourceUrl" => T("SourceFound"),
+                _ when report.ReferrerUrl is not null => T("ReferrerOnly"),
+                _ when windows.Status == ProvenanceReadStatus.ReadFailed => T("SourceReadFailed"),
+                "zoneOnly" => T("ZoneOnly"),
+                "possible" => T("PossibleSource"),
+                "readFailed" => T("PartialReadFailed"),
+                _ => T("NoEvidence")
             }
         };
 
         var windowsSummary = windows.Status switch
         {
-            ProvenanceReadStatus.ReadFailed or ProvenanceReadStatus.AccessDenied => "读取失败",
-            ProvenanceReadStatus.Read when windows.HasProvenance => "已读取",
+            ProvenanceReadStatus.ReadFailed or ProvenanceReadStatus.AccessDenied => T("ReadFailed"),
+            ProvenanceReadStatus.Read when windows.HasProvenance => T("ReadOk"),
             ProvenanceReadStatus.FileNotFound or ProvenanceReadStatus.NotAFile
-                or ProvenanceReadStatus.InvalidPath => "文件不可用",
-            _ => "未找到来源元数据"
+                or ProvenanceReadStatus.InvalidPath => T("FileUnavailable"),
+            _ => T("NoWindowsMetadata")
         };
         if (windows.Zone is { } zone)
             windowsSummary += $" · {GetZoneName(zone.Id)} ({zone.Id})";
         if (windows.Issues.Count > 0)
-            windowsSummary += $" · {windows.Issues.Count} 项元数据字段异常，可展开原始内容查看";
+            windowsSummary += " · " + T("MetadataIssues", windows.Issues.Count);
         WindowsEvidence.Content = new EvidenceView(windowsSummary,
             DescribeDomains(windows.SourceUrl, windows.ReferrerUrl), null, true,
-            GetUrls(true, ("来源网址", windows.SourceUrl), ("引用页面", windows.ReferrerUrl)));
+            GetUrls(true, (T("SourceUrl"), windows.SourceUrl), (T("ReferrerPage"), windows.ReferrerUrl)));
 
         BrowserEvidence.ItemsSource = report.BrowserDownloads.Select(download => DescribeBrowser(download, direct: true))
             .Concat(report.PossibleBrowserDownloads.Select(download => DescribeBrowser(download, direct: false))).ToArray();
-        var browserStatus = report.BrowserError is not null ? "浏览器记录读取失败"
-            : report.BrowserDownloads.Count + report.PossibleBrowserDownloads.Count == 0 ? "未找到关联记录" : "";
+        var browserStatus = report.BrowserError is not null ? T("BrowserReadFailed")
+            : report.BrowserDownloads.Count + report.PossibleBrowserDownloads.Count == 0 ? T("NoBrowserMatches") : "";
         if (report.HistoricalBrowserRecords > 0)
-            browserStatus = $"原路径有 {report.HistoricalBrowserRecords} 条历史记录，可在「下载记录」查看。";
+            browserStatus = T("HistoricalCount", report.HistoricalBrowserRecords);
         BrowserStatus.Text = browserStatus;
         BrowserStatus.Visibility = browserStatus.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (report.BrowserDownloads.Count + report.PossibleBrowserDownloads.Count + report.HistoricalBrowserRecords > 0)
@@ -248,14 +441,14 @@ public partial class MainWindow : Window
 
     private static EvidenceView DescribeBrowser(StoredDownload download, bool direct)
     {
-        var match = direct ? "直接匹配 · 路径、大小、修改时间和内容相符。同内容仍可能来自副本。"
-            : download.MatchBasis == "sha256" ? "可能关联 · 内容相同"
-            : "可能关联 · 路径、大小和修改时间相符，内容未经验证";
+        var match = direct ? T("DirectMatch")
+            : download.MatchBasis == "sha256" ? T("PossibleContentMatch")
+            : T("PossibleMetadataMatch");
         var browser = download.Browser switch { "chrome" => "Chrome", "edge" => "Edge", _ => download.Browser };
         return new($"{match} · {browser} · {FormatTime(download.CompletedAt)}",
             DescribeDomains(download.FinalUrl ?? download.InitialUrl, download.ReferrerUrl), download.Path, false,
-            GetUrls(direct, ("初始网址", download.InitialUrl), ("最终网址", download.FinalUrl),
-                ("引用页面", download.ReferrerUrl)));
+            GetUrls(direct, (T("InitialUrl"), download.InitialUrl), (T("FinalUrl"), download.FinalUrl),
+                (T("ReferrerPage"), download.ReferrerUrl)));
     }
 
     private static string DescribeDomains(string? source, string? referrer)
@@ -264,8 +457,8 @@ public partial class MainWindow : Window
         var referrerDomain = ProvenanceUrlSanitizer.GetHttpDomain(referrer);
         return string.Join("  ·  ", new[]
         {
-            sourceDomain is null ? null : $"来源  {sourceDomain}",
-            referrerDomain is null ? null : $"引用  {referrerDomain}"
+            sourceDomain is null ? null : T("SourceDomainLabel", sourceDomain),
+            referrerDomain is null ? null : T("ReferrerDomainLabel", referrerDomain)
         }.OfType<string>());
     }
 
@@ -293,11 +486,11 @@ public partial class MainWindow : Window
         try
         {
             Clipboard.SetText(field.Value);
-            ActionStatus.Text = $"已复制{field.Label}";
+            ActionStatus.Text = T("Copied", field.Label);
         }
         catch (ExternalException)
         {
-            ActionStatus.Text = "剪贴板不可用，请重试。";
+            ActionStatus.Text = T("ClipboardError");
         }
     }
 
@@ -308,11 +501,11 @@ public partial class MainWindow : Window
         try
         {
             Process.Start(info);
-            ActionStatus.Text = $"已请求打开 {ProvenanceUrlSanitizer.GetHttpDomain(info.FileName)}";
+            ActionStatus.Text = T("RequestedOpen", ProvenanceUrlSanitizer.GetHttpDomain(info.FileName) ?? "");
         }
         catch (Win32Exception)
         {
-            ActionStatus.Text = "无法启动浏览器。";
+            ActionStatus.Text = T("BrowserLaunchFailed");
         }
     }
 
@@ -320,8 +513,8 @@ public partial class MainWindow : Window
 
     private static string GetZoneName(int id) => id switch
     {
-        0 => "本地计算机", 1 => "本地 Intranet", 2 => "受信任的站点", 3 => "Internet", 4 => "受限制的站点",
-        _ => "未知区域"
+        0 => T("LocalMachineZone"), 1 => T("IntranetZone"), 2 => T("TrustedZone"), 3 => "Internet", 4 => T("RestrictedZone"),
+        _ => T("UnknownZone")
     };
 
     private sealed record EvidenceView(string Heading, string Summary, string? Path, bool IsWindows,
@@ -329,13 +522,13 @@ public partial class MainWindow : Window
     {
         public bool HasPath => Path is not null;
         public bool HasDetails => HasPath || Urls.Count > 0;
-        public string DetailsLabel => IsWindows ? "完整网址 (_U)" : "记录路径与完整网址";
+        public string DetailsLabel => IsWindows ? T("FullUrls") : T("PathAndFullUrls");
     }
 
     private sealed record UrlField(string Label, string Value, ProcessStartInfo? LaunchInfo)
     {
         public bool CanOpen => LaunchInfo is not null;
-        public string CopyLabel => $"复制{Label}";
-        public string OpenLabel => $"打开 {ProvenanceUrlSanitizer.GetHttpDomain(Value)}";
+        public string CopyLabel => T("CopyField", Label);
+        public string OpenLabel => T("OpenDomain", ProvenanceUrlSanitizer.GetHttpDomain(Value) ?? "");
     }
 }

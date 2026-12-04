@@ -3,13 +3,13 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:WhereFrom.App"
         Title="WhereFrom" Width="820" Height="600" MinWidth="440" MinHeight="380"
-        FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14"
+        FontFamily="Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI" FontSize="14"
         Foreground="{StaticResource InkBrush}" UseLayoutRounding="True"
         WindowStartupLocation="CenterScreen" Background="{StaticResource PageBrush}"
         AllowDrop="True" PreviewDragOver="Window_PreviewDragOver" PreviewDrop="Window_PreviewDrop">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="VisibleIf"/>
-        <Style x:Key="ReadOnlyField" TargetType="TextBox">
+        <Style x:Key="ReadOnlyField" TargetType="TextBox" BasedOn="{StaticResource FieldStyle}">
             <Setter Property="IsReadOnly" Value="True"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="Padding" Value="9,6"/>
@@ -42,10 +42,10 @@
                 <Expander Header="{Binding DetailsLabel}" Margin="0,5,0,0"
                           Visibility="{Binding HasDetails, Converter={StaticResource VisibleIf}}">
                     <StackPanel Margin="0,4,0,0">
-                        <TextBox Text="{Binding Path, Mode=OneWay}" AutomationProperties.Name="记录路径"
+                        <TextBox Text="{Binding Path, Mode=OneWay}" AutomationProperties.Name="{StaticResource RecordPath}"
                                  Style="{StaticResource ReadOnlyField}"
                                  Visibility="{Binding HasPath, Converter={StaticResource VisibleIf}}"/>
-                        <TextBlock Text="Windows 原始网址可能包含敏感参数。" TextWrapping="Wrap" Margin="0,4,0,4"
+                        <TextBlock Text="{StaticResource PrivateUrls}" TextWrapping="Wrap" Margin="0,4,0,4"
                                    Visibility="{Binding IsWindows, Converter={StaticResource VisibleIf}}"/>
                         <ItemsControl ItemsSource="{Binding Urls}">
                             <ItemsControl.ItemContainerStyle>
@@ -83,16 +83,30 @@
         <TabControl.Template>
             <ControlTemplate TargetType="TabControl">
                 <DockPanel Background="{StaticResource PageBrush}">
+                    <Border DockPanel.Dock="Top" Height="3" Background="{StaticResource BrandGradient}"/>
                     <Border DockPanel.Dock="Top" Background="{StaticResource SurfaceBrush}"
-                            BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="18,10">
+                            BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="20,11">
                         <DockPanel>
-                            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="0,0,16,0">
-                                <Border Width="27" Height="27" CornerRadius="7" Background="{StaticResource AccentBrush}">
-                                    <Path Data="M4,8 L11,14 L18,6 M12,6 H18 V12" Stretch="None"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center"
-                                          Stroke="White" StrokeThickness="2" StrokeStartLineCap="Round"
-                                          StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-                                </Border>
+                            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="0,0,19,0">
+                                <Grid Width="27" Height="27">
+                                    <Image x:Name="BrandIcon" Source="{DynamicResource WhereFromBrandIcon}" Stretch="Uniform"/>
+                                    <Border CornerRadius="7" Background="{StaticResource AccentBrush}">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Source, ElementName=BrandIcon}" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <Path Data="M4,8 L11,14 L18,6 M12,6 H18 V12" Stretch="None"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Stroke="White" StrokeThickness="2" StrokeStartLineCap="Round"
+                                              StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                                    </Border>
+                                </Grid>
                                 <TextBlock Text="WhereFrom" FontSize="18" FontWeight="SemiBold"
                                            VerticalAlignment="Center" Margin="9,0,0,0"/>
                             </StackPanel>
@@ -103,57 +117,174 @@
                 </DockPanel>
             </ControlTemplate>
         </TabControl.Template>
-        <TabItem x:Name="FileTab" Header="查文件">
-            <Grid Margin="22,16,22,14">
+        <TabItem x:Name="FileTab" Header="{StaticResource FileTabTitle}">
+            <Grid Margin="24,22,24,18">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
                 <ScrollViewer x:Name="DropPanel" VerticalScrollBarVisibility="Auto">
                     <StackPanel MaxWidth="720">
-                        <TextBlock Text="这个文件从哪来？" FontSize="30" FontWeight="SemiBold" Foreground="{StaticResource InkBrush}" TextWrapping="Wrap"/>
-                        <TextBlock Text="查看 Windows 和浏览器为文件留下的来源线索。" Foreground="{StaticResource MutedBrush}"
+                        <TextBlock Text="{StaticResource WhereFromTitle}" FontSize="30" FontWeight="SemiBold" Foreground="{StaticResource InkBrush}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{StaticResource WhereFromIntro}" Foreground="{StaticResource MutedBrush}"
                                    TextWrapping="Wrap" Margin="0,5,0,16"/>
-                        <Border CornerRadius="16" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
-                                Padding="18,13">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                    <GradientStop Color="#FFFFFF" Offset="0"/>
-                                    <GradientStop Color="#EDF3FF" Offset="1"/>
-                                </LinearGradientBrush>
-                            </Border.Background>
+                        <Border CornerRadius="20" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                                Padding="20,24" Background="{StaticResource DropGradient}">
                             <StackPanel HorizontalAlignment="Center">
-                                <Border Width="46" Height="46" CornerRadius="12" HorizontalAlignment="Center"
+                                <Border Width="54" Height="54" CornerRadius="15" HorizontalAlignment="Center"
                                         Background="{StaticResource AccentSoftBrush}">
                                     <Path Data="M5,2 H15 L21,8 V24 H5 Z M15,2 V8 H21 M8,15 H17 M8,19 H14"
-                                          Width="22" Height="25" Stretch="Uniform" Stroke="{StaticResource AccentBrush}"
+                                          Width="22" Height="25" Stretch="Uniform" Stroke="{StaticResource AccentDarkBrush}"
                                           StrokeThickness="1.8" StrokeLineJoin="Round" StrokeStartLineCap="Round"
                                           StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
-                                <TextBlock Text="拖入一个文件" FontSize="21" FontWeight="SemiBold"
-                                           TextAlignment="Center" Margin="0,9,0,0"/>
-                                <Button x:Name="SelectFileButton" Content="选择文件 (_O)" Click="SelectFileButton_Click"
+                                <TextBlock Text="{StaticResource BatchDrop}" FontSize="21" FontWeight="SemiBold"
+                                           TextAlignment="Center" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                                <Button x:Name="SelectFileButton" AutomationProperties.AutomationId="SelectFileButton" Content="{StaticResource BatchChoose}" Click="SelectFileButton_Click"
                                         Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center" Margin="0,12,0,0"/>
                             </StackPanel>
                         </Border>
-                        <TextBlock Text="只读查询 · 不修改文件 · 查文件无需扩展" FontSize="12" TextWrapping="Wrap"
+                        <TextBlock Text="{StaticResource ReadOnlyNotice}" FontSize="12" TextWrapping="Wrap"
                                    Foreground="{StaticResource MutedBrush}" Margin="2,12,0,0"/>
                     </StackPanel>
                 </ScrollViewer>
+                <Grid x:Name="BatchPanel" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <StackPanel Margin="0,0,0,16">
+                        <TextBlock Text="{StaticResource BatchTitle}" FontSize="30" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="BatchStatus" AutomationProperties.AutomationId="BatchStatus"
+                                   Foreground="{StaticResource AccentDarkBrush}" FontWeight="SemiBold"
+                                   AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                        <TextBlock Text="{StaticResource BatchHelp}" Foreground="{StaticResource MutedBrush}"
+                                   TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        <WrapPanel Margin="0,13,0,0">
+                            <Button x:Name="ChangeBatchButton" Content="{StaticResource BatchChoose}"
+                                    Style="{StaticResource PrimaryButton}" Click="SelectFileButton_Click" Margin="0,0,8,0"/>
+                            <Button x:Name="ViewBatchDetailsButton" Content="{StaticResource BatchViewDetails}"
+                                    AutomationProperties.AutomationId="ViewBatchDetailsButton"
+                                    Click="ViewBatchDetails_Click">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                        <Setter Property="MinHeight" Value="38"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedItem, ElementName=BatchResults}" Value="{x:Null}">
+                                                <Setter Property="IsEnabled" Value="False"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                        </WrapPanel>
+                    </StackPanel>
+                    <Border Grid.Row="1" Style="{StaticResource PanelCard}" Padding="1" CornerRadius="13">
+                        <DataGrid x:Name="BatchResults" AutomationProperties.AutomationId="BatchResults"
+                                  AutomationProperties.Name="{StaticResource BatchTitle}"
+                                  AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                                  CanUserReorderColumns="False" CanUserSortColumns="False" IsReadOnly="True"
+                                  SelectionMode="Single" SelectionUnit="FullRow" HeadersVisibility="Column"
+                                  EnableRowVirtualization="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                                  MouseDoubleClick="BatchResults_MouseDoubleClick" PreviewKeyDown="BatchResults_PreviewKeyDown"
+                                  Background="{StaticResource SurfaceBrush}" BorderThickness="0" GridLinesVisibility="Horizontal"
+                                  HorizontalGridLinesBrush="{StaticResource TableLineBrush}" ColumnHeaderHeight="39" SizeChanged="BatchResults_SizeChanged"
+                                  ColumnHeaderStyle="{StaticResource TableHeading}">
+                            <DataGrid.RowStyle>
+                                <Style TargetType="DataGridRow">
+                                    <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}"/>
+                                    <Setter Property="ToolTip" Value="{Binding Path}"/>
+                                    <Setter Property="MinHeight" Value="43"/>
+                                    <Setter Property="Background" Value="{StaticResource SurfaceBrush}"/>
+                                    <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+                                    <Setter Property="BorderThickness" Value="3,0,0,0"/>
+                                    <Setter Property="BorderBrush" Value="Transparent"/>
+                                    <Style.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource HoverBrush}"/>
+                                        </Trigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource AccentSoftBrush}"/>
+                                            <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DataGrid.RowStyle>
+                            <DataGrid.CellStyle>
+                                <Style TargetType="DataGridCell">
+                                    <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+                                    <Setter Property="Background" Value="Transparent"/>
+                                    <Setter Property="BorderThickness" Value="0"/>
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="DataGridCell">
+                                                <Border Background="{TemplateBinding Background}">
+                                                    <ContentPresenter VerticalAlignment="Center"/>
+                                                </Border>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </DataGrid.CellStyle>
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="{StaticResource FileName}" Binding="{Binding FileName}" ElementStyle="{StaticResource TableText}" MinWidth="105"/>
+                                <DataGridTextColumn Header="{StaticResource BatchDomain}" Binding="{Binding Domain}" ElementStyle="{StaticResource TableText}" MinWidth="105"/>
+                                <DataGridTemplateColumn Header="{StaticResource BatchColumnStatus}" MinWidth="145">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border HorizontalAlignment="Left" Margin="13,4,7,4" Padding="9,3" CornerRadius="9"
+                                                    ToolTip="{Binding Status}">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Background" Value="#EDF1F8"/>
+                                                        <Setter Property="TextElement.Foreground" Value="{StaticResource MutedBrush}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding StatusKey}" Value="SourceFound">
+                                                                <Setter Property="Background" Value="#DBF7FF"/>
+                                                                <Setter Property="TextElement.Foreground" Value="#07536E"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding StatusKey}" Value="BatchReferrerOnly">
+                                                                <Setter Property="Background" Value="#E4EBFF"/>
+                                                                <Setter Property="TextElement.Foreground" Value="{StaticResource AccentDarkBrush}"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding StatusKey}" Value="ReadFailed">
+                                                                <Setter Property="Background" Value="#FDEBE9"/>
+                                                                <Setter Property="TextElement.Foreground" Value="#982C38"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding StatusKey}" Value="BatchSourceConflict">
+                                                                <Setter Property="Background" Value="#FFF0D5"/>
+                                                                <Setter Property="TextElement.Foreground" Value="#80510A"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock Text="{Binding Status}" FontSize="12" FontWeight="SemiBold"
+                                                           TextWrapping="Wrap"/>
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
+                </Grid>
                 <ScrollViewer x:Name="ResultScroll" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                     <StackPanel MaxWidth="720">
+                        <Button x:Name="BackToBatchButton" Content="{StaticResource BatchBack}" Visibility="Collapsed"
+                                AutomationProperties.AutomationId="BackToBatchButton" Click="BackToBatch_Click"
+                                Style="{StaticResource QuietButton}" HorizontalAlignment="Left" Margin="0,0,0,10"/>
                         <Border Style="{StaticResource PanelCard}">
                             <StackPanel>
                                 <DockPanel Margin="0,0,0,5">
-                                    <Button x:Name="ChangeFileButton" DockPanel.Dock="Right" Content="换一个文件 (_O)"
+                                    <Button x:Name="ChangeFileButton" DockPanel.Dock="Right" Content="{StaticResource BatchChoose}"
                                             Click="SelectFileButton_Click" Margin="8,0,0,0"/>
-                                    <TextBlock Text="来源结果" Foreground="{StaticResource AccentBrush}"
+                                    <TextBlock Text="{StaticResource SourceResult}" Foreground="{StaticResource AccentBrush}"
                                                FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 </DockPanel>
-                                <TextBlock x:Name="FileNameText" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                <Border Background="{StaticResource AccentSoftBrush}" CornerRadius="8"
+                                <TextBlock x:Name="FileNameText" AutomationProperties.AutomationId="FileNameText" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                <Border Background="{StaticResource DropGradient}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="10"
                                         Padding="12,9" Margin="0,12,0,5">
-                                    <TextBlock x:Name="ResultStatus" FontSize="16" FontWeight="SemiBold"
+                                    <TextBlock x:Name="ResultStatus" AutomationProperties.AutomationId="ResultStatus" FontSize="16" FontWeight="SemiBold"
                                                TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                                 </Border>
                                 <TextBlock x:Name="SourceSummary" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
@@ -161,22 +292,22 @@
                             </StackPanel>
                         </Border>
                         <StackPanel x:Name="EvidencePanel" Visibility="Collapsed" Margin="0,14,0,0">
-                            <TextBlock Text="证据详情" FontWeight="SemiBold" Margin="2,0,0,7"/>
-                            <GroupBox Header="Windows 元数据" Style="{StaticResource Section}">
+                            <TextBlock Text="{StaticResource EvidenceDetails}" FontWeight="SemiBold" Margin="2,0,0,7"/>
+                            <GroupBox Header="{StaticResource WindowsMetadata}" Style="{StaticResource Section}">
                                 <StackPanel>
                                     <ContentControl x:Name="WindowsEvidence" ContentTemplate="{StaticResource EvidenceFields}"/>
-                                    <Expander x:Name="RawMetadataExpander" Header="原始 Zone.Identifier (_R)" Visibility="Collapsed">
+                                    <Expander x:Name="RawMetadataExpander" Header="{StaticResource RawZoneAccess}" Visibility="Collapsed">
                                         <StackPanel>
-                                            <TextBlock Text="原始元数据可能包含敏感参数和私人网址。分享前请检查内容。"
+                                            <TextBlock Text="{StaticResource RawWarning}"
                                                        TextWrapping="Wrap" Margin="0,6,0,0"/>
                                             <TextBox x:Name="RawMetadataText" Style="{StaticResource ReadOnlyField}"
-                                                     AutomationProperties.Name="原始 Zone.Identifier"
+                                                     AutomationProperties.Name="{StaticResource RawZone}"
                                                      MaxHeight="210" VerticalScrollBarVisibility="Auto"/>
                                         </StackPanel>
                                     </Expander>
                                 </StackPanel>
                             </GroupBox>
-                            <GroupBox x:Name="BrowserEvidenceGroup" Header="浏览器记录" Style="{StaticResource Section}">
+                            <GroupBox x:Name="BrowserEvidenceGroup" Header="{StaticResource BrowserEvidence}" Style="{StaticResource Section}">
                                 <StackPanel>
                                     <TextBlock x:Name="BrowserStatus" TextWrapping="Wrap"/>
                                     <ItemsControl x:Name="BrowserEvidence" ItemTemplate="{StaticResource EvidenceFields}">
@@ -188,9 +319,9 @@
                                     </ItemsControl>
                                 </StackPanel>
                             </GroupBox>
-                            <Expander x:Name="FilePathExpander" Header="当前文件的完整路径">
+                            <Expander x:Name="FilePathExpander" Header="{StaticResource CurrentPath}">
                                 <TextBox x:Name="FilePathText" Style="{StaticResource ReadOnlyField}"
-                                         AutomationProperties.Name="当前文件的完整路径"/>
+                                         AutomationProperties.Name="{StaticResource CurrentPath}"/>
                             </Expander>
                         </StackPanel>
                     </StackPanel>
@@ -209,27 +340,42 @@
                 </TextBlock>
             </Grid>
         </TabItem>
-        <TabItem x:Name="HistoryTab" Header="下载记录" Visibility="Collapsed">
+        <TabItem x:Name="HistoryTab" Header="{StaticResource HistoryTitle}" Visibility="Collapsed">
             <local:DownloadHistoryView x:Name="HistoryView"/>
         </TabItem>
-        <TabItem x:Name="SettingsTab" Header="设置">
-            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="22,16,22,14">
+        <TabItem x:Name="SettingsTab" Header="{StaticResource SettingsTitle}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="24,22,24,18">
                 <StackPanel MaxWidth="720">
-                    <TextBlock Text="设置" FontSize="30" FontWeight="SemiBold" Margin="0,0,0,16"/>
+                    <TextBlock Text="{StaticResource SettingsTitle}" FontSize="30" FontWeight="SemiBold" Margin="0,0,0,16"/>
+                    <Border Style="{StaticResource PanelCard}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="{StaticResource LanguageTitle}" FontSize="19" FontWeight="SemiBold"/>
+                            <TextBlock Text="{StaticResource LanguageHelp}" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,12" TextWrapping="Wrap"/>
+                            <ComboBox x:Name="LanguagePicker" MinWidth="176" HorizontalAlignment="Left"
+                                      AutomationProperties.AutomationId="LanguagePicker"
+                                      AutomationProperties.Name="{StaticResource LanguageTitle}"
+                                      SelectionChanged="LanguagePicker_SelectionChanged">
+                                <ComboBoxItem Tag="en" Content="English"/>
+                                <ComboBoxItem Tag="zh-CN" Content="简体中文"/>
+                            </ComboBox>
+                            <TextBlock x:Name="LanguageStatus" Margin="0,6,0,0" TextWrapping="Wrap"
+                                       AutomationProperties.LiveSetting="Polite" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </Border>
                     <Border Style="{StaticResource PanelCard}">
                         <StackPanel>
-                            <TextBlock Text="浏览器下载记录（可选）" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <TextBlock Text="{StaticResource BrowserOptional}" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap"/>
                             <TextBlock Margin="0,8,0,0" TextWrapping="Wrap"
-                                       Text="查文件无需扩展。启用扩展后，WhereFrom 才会在此电脑保存 Chrome 或 Edge 此后完成的新下载；不导入旧历史，不记录无痕下载。"/>
-                            <Button x:Name="BrowserGuideButton" Content="查看连接浏览器说明" Click="BrowserGuide_Click"
+                                       Text="{StaticResource BrowserHelp}" Foreground="{StaticResource MutedBrush}"/>
+                            <Button x:Name="BrowserGuideButton" Content="{StaticResource BrowserGuide}" Click="BrowserGuide_Click"
                                     HorizontalAlignment="Left" Padding="12,5" Margin="0,12,0,0" Visibility="Collapsed"/>
                             <TextBlock x:Name="BrowserGuideStatus" TextWrapping="Wrap" Margin="0,6,0,0"
                                        AutomationProperties.LiveSetting="Polite"/>
                             <TextBlock x:Name="HistoryAvailabilityStatus" Margin="0,12,0,0" TextWrapping="Wrap"
                                        AutomationProperties.LiveSetting="Polite"/>
                             <WrapPanel Margin="0,8,0,0">
-                                <Button Content="检查下载记录" Click="RefreshHistory_Click" Padding="12,5" Margin="0,0,8,0"/>
-                                <Button x:Name="OpenHistoryButton" Content="打开下载记录" Click="OpenHistory_Click"
+                                <Button Content="{StaticResource CheckDownloads}" Click="RefreshHistory_Click" Padding="12,5" Margin="0,0,8,0"/>
+                                <Button x:Name="OpenHistoryButton" Content="{StaticResource OpenDownloads}" Click="OpenHistory_Click"
                                         Padding="12,5" Visibility="Collapsed"/>
                             </WrapPanel>
                         </StackPanel>

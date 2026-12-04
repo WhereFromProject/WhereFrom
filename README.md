@@ -6,7 +6,7 @@
 
 WhereFrom shows the available download URL, referring page, and Windows zone. It reads the file's `Zone.Identifier` stream and can also consult a local record of new Chrome/Edge downloads. It does not reconstruct missing history or decide whether a file is safe. Queries do not alter the inspected file or remove Mark of the Web.
 
-**v0.4.0** puts file lookup first: drop in a file, choose it, or use the Explorer context menu. The redesigned desktop app shows the result before the evidence details. Browser capture remains optional; you do not need an extension to inspect Windows evidence.
+**v0.5.0** adds batch lookup to the desktop app. Choose or drop multiple files to see file names, available domains and lookup status together. Open a result for the existing single-file details. Browser capture remains optional.
 
 ```powershell
 wherefrom "C:\Users\YourName\Downloads\example.zip"
@@ -27,7 +27,7 @@ Windows Zone
 
 ## Current capabilities
 
-| Capability | WhereFrom v0.4.0 |
+| Capability | WhereFrom v0.5.0 |
 | --- | --- |
 | Inspect a file | Desktop file picker, drag and drop, Explorer file menu, or CLI with schema v1 JSON |
 | Search download history | Filter locally captured records by filename, domain, browser, and download time |
@@ -37,9 +37,11 @@ Windows Zone
 
 Chrome has not been manually tested on the current development machine. The [release checklist](docs/release-validation.md) lists the remaining clean-machine checks.
 
-## Install v0.4.0
+The batch table distinguishes a source URL, a referring page only, Windows zone only, no evidence, and a read failure. If browser records only possibly match, the table neither treats them as a confirmed source nor promotes their domain. Double-click a row, press Enter, or choose **View details**. A folder is not scanned.
 
-Download the installer or ZIP from the [v0.4.0 release](https://github.com/WhereFromProject/WhereFrom/releases/tag/v0.4.0), or build on Windows x64 from the repository root:
+## Install or build
+
+For public installers and ZIPs, see [GitHub Releases](https://github.com/WhereFromProject/WhereFrom/releases). To build this checkout on Windows x64, run from the repository root:
 
 ```powershell
 ./scripts/publish.ps1
@@ -49,6 +51,10 @@ Download the installer or ZIP from the [v0.4.0 release](https://github.com/Where
 The second command requires [Inno Setup 6](https://jrsoftware.org/isinfo.php). Outputs are `artifacts/WhereFrom-0.4.0-win-x64.zip`, `artifacts/WhereFrom-0.4.0-win-x64-Setup.exe`, and `artifacts/SHA256SUMS.txt`. These packages are unsigned.
 
 The installer runs for the current user without elevation, adds the CLI to the user PATH, registers the Native Host, and installs the GUI and the single-file Explorer menu. Open a new terminal after installation. Reinstalling keeps the existing installation directory; to change it, uninstall first. Uninstall removes installer-owned PATH, Host, and menu registrations while leaving `%LOCALAPPDATA%\WhereFrom\wherefrom.db` in place. The ZIP changes no system registrations by itself and includes registration/removal scripts. Both formats bundle .NET and need a writable user temporary directory.
+
+Open **WhereFrom Desktop.exe** in the top level of the installation folder or portable ZIP. The installed app is also available from the Start menu and, if selected during Setup, a desktop shortcut. The command-line executable is `CLI/wherefrom.exe`. Setup adds `CLI` to the current user’s PATH; open a new terminal after installing or upgrading. Existing shortcuts directly to `GUI/WhereFrom.App.exe` remain valid.
+
+Setup opens with an English / Simplified Chinese language chooser and selects English by default. The desktop app also starts in English on a fresh profile. Change its display language at **Settings → Display language**; WhereFrom applies and remembers the selection independently of Setup.
 
 Load the extension manually in Chrome or Edge Developer mode using [the browser setup guide](docs/browser-setup.txt), also included in the package as `BROWSER-SETUP.txt`. It records only new completed downloads, not past history; failed, canceled, and incognito downloads are not saved. Browser extension removal is manual.
 

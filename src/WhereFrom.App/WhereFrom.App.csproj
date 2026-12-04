@@ -8,10 +8,33 @@
     <Platforms>x64;ARM64</Platforms>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <LocalBrandIcon>$(MSBuildThisFileDirectory)..\..\artifacts\branding\WhereFrom.ico</LocalBrandIcon>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="Exists('$(LocalBrandIcon)')">
+    <ApplicationIcon>$(LocalBrandIcon)</ApplicationIcon>
+    <DefineConstants>$(DefineConstants);WHEREFROM_BRANDED</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup Condition="Exists('$(LocalBrandIcon)')">
+    <Resource Include="$(LocalBrandIcon)" Link="BrandIcon.ico" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\WhereFrom.Core\WhereFrom.Core.csproj" />
     <ProjectReference Include="..\WhereFrom.Platform.Windows\WhereFrom.Platform.Windows.csproj" />
     <ProjectReference Include="..\WhereFrom.Storage\WhereFrom.Storage.csproj" />
   </ItemGroup>
+
+  <!-- The SDK writes a second GUI apphost bound to the same installed app.
+       Keep the original GUI apphost for existing pins and external shortcuts. -->
+  <Target Name="CreateDesktopEntry" AfterTargets="Publish" Condition="'$(DesktopEntryPath)' != ''">
+    <CreateAppHost AppHostSourcePath="$(AppHostSourcePath)"
+                   AppHostDestinationPath="$(DesktopEntryPath)"
+                   AppBinaryName="GUI\$(AssemblyName)$(TargetExt)"
+                   IntermediateAssembly="@(IntermediateAssembly->'%(FullPath)')"
+                   WindowsGraphicalUserInterface="true" />
+  </Target>
 
 </Project>

@@ -16,6 +16,8 @@ $local = Join-Path $scan 'local.txt'
 $nested = Join-Path $scan 'nested'
 $inner = Join-Path $nested 'inside.txt'
 $utf8 = [Text.UTF8Encoding]::new($false)
+$savedConsoleEncoding = [Console]::OutputEncoding
+[Console]::OutputEncoding = $utf8
 
 function Get-ZoneBytes {
     if ($PSVersionTable.PSVersion.Major -ge 6) {
@@ -54,7 +56,7 @@ try {
     $ads = [Convert]::ToBase64String([byte[]](Get-ZoneBytes))
 
     $version = Invoke-WhereFrom -CliArgs @('--version') -ExpectedCode 0
-    if ($version.Output -ne 'WhereFrom 0.4.0' -or $version.Error) { throw 'Version mismatch.' }
+    if ($version.Output -ne 'WhereFrom 0.5.0' -or $version.Error) { throw 'Version mismatch.' }
     $help = Invoke-WhereFrom -CliArgs @('--help') -ExpectedCode 0
     foreach ($command in @('wherefrom <file>', 'wherefrom scan <directory>', 'wherefrom open <file>', '--json')) {
         if (-not $help.Output.Contains($command)) { throw "Missing help: $command" }
@@ -87,6 +89,7 @@ try {
     if ($blocked.Output -or -not $blocked.Error.Contains('Only valid HTTP or HTTPS')) { throw 'Protocol rejection mismatch.' }
     Write-Output 'PASS: published EXE version/help, text, JSON, Unicode, read-only ADS, scan, errors and open refusal. Browser navigation is a separate manual check.'
 } finally {
+    [Console]::OutputEncoding = $savedConsoleEncoding
     # Delete only our exact fixture files; never recursively remove a supplied path.
     foreach ($path in @($file, $local, $inner, $stderr)) { [IO.File]::Delete($path) }
     [IO.Directory]::Delete($nested)

@@ -34,8 +34,12 @@ if ($Package) {
             $forbiddenPackage | ForEach-Object { Write-Error "Packaged internal file: $_" }
             throw 'Package hygiene check failed.'
         }
+        foreach ($obsolete in @('WhereFrom-win-x64/wherefrom.exe', 'WhereFrom-win-x64/WhereFrom (Desktop App).lnk')) {
+            if ($obsolete -in $entries) { throw "Obsolete root entry in ZIP: $obsolete" }
+        }
         foreach ($required in @(
-            'WhereFrom-win-x64/wherefrom.exe',
+            'WhereFrom-win-x64/WhereFrom Desktop.exe',
+            'WhereFrom-win-x64/CLI/wherefrom.exe',
             'WhereFrom-win-x64/GUI/WhereFrom.App.exe',
             'WhereFrom-win-x64/NativeHost/WhereFrom.NativeHost.exe',
             'WhereFrom-win-x64/extension/manifest.json',
