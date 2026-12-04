@@ -27,6 +27,10 @@ Expand-Archive -LiteralPath artifacts/WhereFrom-0.4.0-win-x64.zip -DestinationPa
 
 The installer tests use their own registry namespace and shortcut locations. They do not replace the normal installation or delete the user's provenance database.
 
+## Optional local branding
+
+To build with the approved Windows icon, place a local copy at `artifacts/branding/WhereFrom.ico` before running both packaging commands above. This ignored input is embedded in the desktop app and in Setup; it is not copied as a standalone file into the ZIP. A checkout without the local file builds with the default icons. Do not add the ICO or source artwork to Git.
+
 ## Clean-machine acceptance
 
 Before loading any browser extension, verify the installed desktop app separately:

@@ -87,12 +87,25 @@
                             BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="18,10">
                         <DockPanel>
                             <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="0,0,16,0">
-                                <Border Width="27" Height="27" CornerRadius="7" Background="{StaticResource AccentBrush}">
-                                    <Path Data="M4,8 L11,14 L18,6 M12,6 H18 V12" Stretch="None"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center"
-                                          Stroke="White" StrokeThickness="2" StrokeStartLineCap="Round"
-                                          StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-                                </Border>
+                                <Grid Width="27" Height="27">
+                                    <Image x:Name="BrandIcon" Source="{DynamicResource WhereFromBrandIcon}" Stretch="Uniform"/>
+                                    <Border CornerRadius="7" Background="{StaticResource AccentBrush}">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Source, ElementName=BrandIcon}" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <Path Data="M4,8 L11,14 L18,6 M12,6 H18 V12" Stretch="None"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Stroke="White" StrokeThickness="2" StrokeStartLineCap="Round"
+                                              StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                                    </Border>
+                                </Grid>
                                 <TextBlock Text="WhereFrom" FontSize="18" FontWeight="SemiBold"
                                            VerticalAlignment="Center" Margin="9,0,0,0"/>
                             </StackPanel>

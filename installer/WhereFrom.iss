@@ -54,6 +54,9 @@ SolidCompression=yes
 WizardStyle=modern
 ChangesEnvironment=yes
 UninstallDisplayIcon={#GuiExe}
+#ifdef LocalBrandIcon
+SetupIconFile={#LocalBrandIcon}
+#endif
 LicenseFile={#PackageDir}\LICENSE
 CloseApplications=yes
 RestartApplications=no
