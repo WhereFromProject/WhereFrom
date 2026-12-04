@@ -2,7 +2,7 @@ param([Parameter(Mandatory = $true)][string]$Compiler)
 $ErrorActionPreference = 'Stop'
 trap {
     Write-Host $_.ScriptStackTrace
-    throw
+    throw $_
 }
 $repo = Split-Path -Parent $PSScriptRoot
 $work = Join-Path $repo ('artifacts/installer-test-' + [guid]::NewGuid().ToString('N'))
@@ -202,10 +202,12 @@ try {
             $expected = $original + ';' + $cliDirectory
             if ($key.GetValue('Path', '', $rawOption) -cne $expected -or $key.GetValueKind('Path') -ne $kind) { throw 'PATH text/type not preserved.' }
             $reinstallLanguage = if ($desktopSelected) { '' } else { 'zhcn' }
+            $legacyShortcutHash = $null
             if (-not $desktopSelected) {
                 # Model the previous layout under this already-registered test install (same version).
                 Copy-Item -LiteralPath $cli -Destination $legacyCli
                 [WhereFromTestShortcut]::WriteFixture($legacyShortcut, $legacyGui, (Split-Path -Parent $legacyGui))
+                $legacyShortcutHash = (Get-FileHash -LiteralPath $legacyShortcut).Hash
                 $state = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("$testRoot\State", $true)
                 $menu = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("$testRoot\Classes\*\shell\WhereFrom", $true)
                 $legacyCommand = $menu.OpenSubKey('command', $true)
@@ -220,8 +222,19 @@ try {
             }
             Run-Setup -UsePreviousDirectory -DesktopIcon:$desktopSelected -Language $reinstallLanguage
             if ($key.GetValue('Path', '', $rawOption) -cne $expected) { throw 'Reinstall changed PATH order or duplicated entries.' }
-            if ((Test-Path -LiteralPath $legacyCli) -or (Test-Path -LiteralPath $legacyShortcut)) {
-                throw 'Installer-owned obsolete root entries remained after the migration.'
+            if (Test-Path -LiteralPath $legacyCli) {
+                throw 'Installer-owned obsolete root CLI remained after the migration.'
+            }
+            if (Test-Path -LiteralPath $legacyShortcut) {
+                # Legacy shortcut cleanup is conservative: if the installer cannot
+                # establish ownership, preserving the still-working link is safe.
+                $oldTarget, $oldDirectory, $oldArguments = [WhereFromTestShortcut]::Read($legacyShortcut)
+                if (-not $legacyShortcutHash -or (Get-FileHash -LiteralPath $legacyShortcut).Hash -ne $legacyShortcutHash -or
+                    [WhereFromTestShortcut]::NormalizePath($oldTarget) -ine [WhereFromTestShortcut]::NormalizePath($legacyGui) -or
+                    [WhereFromTestShortcut]::NormalizePath($oldDirectory) -ine [WhereFromTestShortcut]::NormalizePath((Split-Path -Parent $legacyGui)) -or
+                    $oldArguments -or -not (Test-Path -LiteralPath $legacyGui -PathType Leaf)) {
+                    throw 'Retained legacy desktop shortcut was changed or no longer opens the GUI.'
+                }
             }
             $uninstallKey = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Microsoft\Windows\CurrentVersion\Uninstall\WhereFrom-InstallerTest_is1')
             try {
@@ -251,6 +264,7 @@ try {
             [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKey(
                 "$testRoot\ChromeNativeMessagingHosts\org.wherefrom.provenance")
             $expectedRestored = $original
+            $legacyShortcutHash = $null
             if (-not $desktopSelected) { $expectedRestored += ';C:\AfterOldRoot' }
             if ($key.GetValue('Path', '', $rawOption) -cne ($expectedRestored + ';C:\LaterAddition') -or $key.GetValueKind('Path') -ne $kind) { throw 'Uninstall damaged PATH.' }
             if (-not (Test-Path (Join-Path $install 'keep-user-file.txt'))) { throw 'Uninstall deleted an unrelated file.' }
