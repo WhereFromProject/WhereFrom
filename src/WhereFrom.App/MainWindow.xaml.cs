@@ -8,6 +8,7 @@ using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using Microsoft.Data.Sqlite;
 using Microsoft.Win32;
 using WhereFrom.Core;
@@ -25,7 +26,8 @@ public partial class MainWindow : Window
         AppContext.BaseDirectory, "..", "BROWSER-SETUP.txt"));
     private bool isProcessing;
     private bool isCheckingHistory;
-    private string? lastFile;
+    private Lookup[]? batch;
+    private Lookup? openResult;
 
     public MainWindow() : this(new DownloadStore(DownloadStore.DefaultPath))
     {
@@ -48,7 +50,12 @@ public partial class MainWindow : Window
         HistoryView.FileTabRequested += (_, _) =>
         {
             FileTab.IsSelected = true;
-            (ResultScroll.Visibility == Visibility.Visible ? ChangeFileButton : SelectFileButton).Focus();
+            if (ResultScroll.Visibility == Visibility.Visible)
+                ChangeFileButton.Focus();
+            else if (BatchPanel.Visibility == Visibility.Visible)
+                BatchResults.Focus();
+            else
+                SelectFileButton.Focus();
         };
         Closed += (_, _) => HistoryView.CancelSearch();
     }
@@ -81,12 +88,17 @@ public partial class MainWindow : Window
         replacement.SettingsTab.IsSelected = true;
         app.MainWindow = replacement;
         replacement.Show();
-        if (lastFile is not null)
-            _ = replacement.InspectFileAsync(lastFile, activateFileTab: false);
+        if (batch is not null)
+        {
+            replacement.ShowBatch(batch);
+            replacement.BatchResults.SelectedIndex = BatchResults.SelectedIndex;
+        }
+        if (openResult is not null)
+            replacement.ShowDetail(openResult);
         Close();
     }
 
-    public void OpenStartupFile(string path) => _ = InspectFileAsync(path);
+    public void OpenStartupFile(string path) => _ = InspectPathsAsync([path]);
 
     private void Navigation_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -144,11 +156,13 @@ public partial class MainWindow : Window
 
     private async void SelectFileButton_Click(object sender, RoutedEventArgs e)
     {
+        if (isProcessing)
+            return;
         try
         {
-            var picker = new OpenFileDialog { Filter = T("FileDialogFilter"), Multiselect = false };
+            var picker = new OpenFileDialog { Filter = T("FileDialogFilter"), Multiselect = true };
             if (picker.ShowDialog(this) == true)
-                await InspectFileAsync(picker.FileName);
+                await InspectPathsAsync(picker.FileNames);
         }
         catch (ExternalException)
         {
@@ -170,50 +184,176 @@ public partial class MainWindow : Window
             return;
         FileTab.IsSelected = true;
         if (!e.Data.GetDataPresent(DataFormats.FileDrop)
-            || e.Data.GetData(DataFormats.FileDrop) is not string[] { Length: 1 } paths)
+            || e.Data.GetData(DataFormats.FileDrop) is not string[] { Length: > 0 } paths)
         {
-            ActionStatus.Text = T("DropOneLocalFile");
+            ActionStatus.Text = T("BatchLocalFiles");
             return;
         }
-        await InspectFileAsync(paths[0]);
+        await InspectPathsAsync(paths);
     }
 
-    private async Task InspectFileAsync(string path, bool activateFileTab = true)
+    private async Task InspectPathsAsync(string[] paths)
     {
-        if (isProcessing)
+        if (isProcessing || paths.Length == 0)
             return;
-        lastFile = path;
-        if (activateFileTab)
-            FileTab.IsSelected = true;
+
         isProcessing = true;
-        SelectFileButton.IsEnabled = false;
-        ChangeFileButton.IsEnabled = false;
-        DropPanel.Visibility = Visibility.Collapsed;
-        ResultScroll.Visibility = Visibility.Visible;
-        ResultScroll.ScrollToTop();
-        EvidencePanel.Visibility = Visibility.Collapsed;
-        FileNameText.Text = Path.GetFileName(path) is { Length: > 0 } name ? name : T("FileCheck");
-        SourceSummary.Text = "";
-        TimeSummary.Text = "";
-        ResultStatus.Text = T("ReadingSource");
+        SelectFileButton.IsEnabled = ChangeFileButton.IsEnabled = ChangeBatchButton.IsEnabled = LanguagePicker.IsEnabled = false;
+        FileTab.IsSelected = true;
         ActionStatus.Text = "";
+        batch = null;
+        openResult = null;
+        if (paths.Length == 1)
+        {
+            PrepareDetail(paths[0]);
+            ResultStatus.Text = T("ReadingSource");
+        }
+        else
+        {
+            ShowBatchPanel();
+            BatchResults.ItemsSource = null;
+            BatchStatus.Text = T("BatchChecking", paths.Length);
+        }
 
         try
         {
-            var (report, raw) = await Task.Run(() => query.InspectWithWindowsMetadata(path));
-            DisplayResult(report, raw);
+            // Use the same read-only query for each path; it reports individual errors.
+            // There is no directory traversal and no browser extension requirement.
+            var results = await Task.Run(() => paths.Select(ReadLookup).ToArray());
+            if (results.Length == 1)
+                ShowDetail(results[0]);
+            else
+                ShowBatch(results);
+        }
+        finally
+        {
+            SelectFileButton.IsEnabled = ChangeFileButton.IsEnabled = ChangeBatchButton.IsEnabled = LanguagePicker.IsEnabled = true;
+            isProcessing = false;
+        }
+    }
+
+    private Lookup ReadLookup(string path)
+    {
+        try
+        {
+            var (report, raw) = query.InspectWithWindowsMetadata(path);
+            return new(path, report, raw);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException
             or ArgumentException or NotSupportedException)
         {
+            return new(path, null, null);
+        }
+    }
+
+    private void PrepareDetail(string path)
+    {
+        DropPanel.Visibility = BatchPanel.Visibility = Visibility.Collapsed;
+        ResultScroll.Visibility = Visibility.Visible;
+        BackToBatchButton.Visibility = batch is null ? Visibility.Collapsed : Visibility.Visible;
+        ResultScroll.ScrollToTop();
+        EvidencePanel.Visibility = Visibility.Collapsed;
+        FileNameText.Text = Path.GetFileName(path) is { Length: > 0 } name ? name : T("FileCheck");
+        SourceSummary.Text = TimeSummary.Text = "";
+    }
+
+    private void ShowDetail(Lookup lookup)
+    {
+        openResult = lookup;
+        PrepareDetail(lookup.Path);
+        if (lookup.Report is { } report)
+            DisplayResult(report, lookup.Raw);
+        else
             ResultStatus.Text = T("FileReadError");
-        }
-        finally
+    }
+
+    private void ShowBatchPanel()
+    {
+        DropPanel.Visibility = ResultScroll.Visibility = Visibility.Collapsed;
+        BatchPanel.Visibility = Visibility.Visible;
+    }
+
+    private void ShowBatch(Lookup[] results)
+    {
+        batch = results;
+        openResult = null;
+        ShowBatchPanel();
+        BatchResults.ItemsSource = results.Select(DescribeBatchRow).ToArray();
+        BatchStatus.Text = T("BatchChecked", results.Length);
+    }
+
+    private static BatchRow DescribeBatchRow(Lookup lookup)
+    {
+        var domain = "";
+        var status = "ReadFailed";
+        if (lookup.Report is { } report && report.Windows.Status is not (
+            ProvenanceReadStatus.FileNotFound or ProvenanceReadStatus.AccessDenied
+            or ProvenanceReadStatus.InvalidPath or ProvenanceReadStatus.NotAFile))
         {
-            SelectFileButton.IsEnabled = true;
-            ChangeFileButton.IsEnabled = true;
-            isProcessing = false;
+            var source = ProvenanceUrlSanitizer.GetHttpDomain(report.Windows.SourceUrl)
+                ?? ProvenanceUrlSanitizer.GetHttpDomain(report.BrowserSourceUrl);
+            var referrer = ProvenanceUrlSanitizer.GetHttpDomain(report.Windows.ReferrerUrl)
+                ?? ProvenanceUrlSanitizer.GetHttpDomain(report.LatestBrowserDownload?.ReferrerUrl);
+            if (source is not null)
+                (domain, status) = (source, report.HasConflict ? "BatchSourceConflict" : "SourceFound");
+            else if (referrer is not null)
+                (domain, status) = (referrer, "BatchReferrerOnly");
+            else if (report.Windows.Zone is not null)
+                status = "BatchZoneOnly";
+            else if (report.PossibleBrowserDownloads.Count > 0)
+                status = "BatchPossible";
+            else if (report.Windows.Status != ProvenanceReadStatus.ReadFailed && report.BrowserError is null)
+                status = "NoEvidence";
         }
+
+        var fileName = Path.GetFileName(Path.TrimEndingDirectorySeparator(lookup.Path));
+        return new(lookup, string.IsNullOrEmpty(fileName) ? lookup.Path : fileName,
+            domain.Length == 0 ? "—" : domain, T(status));
+    }
+
+    private void BackToBatch_Click(object sender, RoutedEventArgs e)
+    {
+        if (batch is null)
+            return;
+        openResult = null;
+        ActionStatus.Text = "";
+        ShowBatchPanel();
+        BatchResults.Focus();
+    }
+
+    private void ViewBatchDetails_Click(object sender, RoutedEventArgs e) => OpenSelectedBatchRow();
+
+    private void BatchResults_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject origin
+            && ItemsControl.ContainerFromElement(BatchResults, origin) is DataGridRow { Item: BatchRow row })
+        {
+            ShowDetail(row.Lookup);
+            e.Handled = true;
+        }
+    }
+
+    private void BatchResults_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && BatchResults.SelectedItem is BatchRow)
+        {
+            e.Handled = true;
+            OpenSelectedBatchRow();
+        }
+    }
+
+    private void OpenSelectedBatchRow()
+    {
+        if (BatchResults.SelectedItem is BatchRow row)
+            ShowDetail(row.Lookup);
+    }
+
+    private sealed record Lookup(string Path, ProvenanceReport? Report, string? Raw);
+
+    private sealed record BatchRow(Lookup Lookup, string FileName, string Domain, string Status)
+    {
+        public string Path => Lookup.Path;
+        public string AccessibleName => $"{FileName}, {Domain}, {Status}";
     }
 
     private void DisplayResult(ProvenanceReport report, string? raw)

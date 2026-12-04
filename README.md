@@ -6,7 +6,7 @@
 
 WhereFrom shows the available download URL, referring page, and Windows zone. It reads the file's `Zone.Identifier` stream and can also consult a local record of new Chrome/Edge downloads. It does not reconstruct missing history or decide whether a file is safe. Queries do not alter the inspected file or remove Mark of the Web.
 
-**v0.4.0** puts file lookup first: drop in a file, choose it, or use the Explorer context menu. The redesigned desktop app shows the result before the evidence details. Browser capture remains optional; you do not need an extension to inspect Windows evidence.
+**v0.5.0** adds batch lookup to the desktop app. Choose or drop multiple files to see file names, available domains and lookup status together. Open a result for the existing single-file details. Browser capture remains optional.
 
 ```powershell
 wherefrom "C:\Users\YourName\Downloads\example.zip"
@@ -27,7 +27,7 @@ Windows Zone
 
 ## Current capabilities
 
-| Capability | WhereFrom v0.4.0 |
+| Capability | WhereFrom v0.5.0 |
 | --- | --- |
 | Inspect a file | Desktop file picker, drag and drop, Explorer file menu, or CLI with schema v1 JSON |
 | Search download history | Filter locally captured records by filename, domain, browser, and download time |
@@ -37,9 +37,11 @@ Windows Zone
 
 Chrome has not been manually tested on the current development machine. The [release checklist](docs/release-validation.md) lists the remaining clean-machine checks.
 
-## Install v0.4.0
+The batch table distinguishes a source URL, a referring page only, Windows zone only, no evidence, and a read failure. If browser records only possibly match, the table neither treats them as a confirmed source nor promotes their domain. Double-click a row, press Enter, or choose **View details**. A folder is not scanned.
 
-Download the installer or ZIP from the [v0.4.0 release](https://github.com/WhereFromProject/WhereFrom/releases/tag/v0.4.0), or build on Windows x64 from the repository root:
+## Install or build
+
+For public installers and ZIPs, see [GitHub Releases](https://github.com/WhereFromProject/WhereFrom/releases). To build this checkout on Windows x64, run from the repository root:
 
 ```powershell
 ./scripts/publish.ps1

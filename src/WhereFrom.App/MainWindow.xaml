@@ -143,9 +143,9 @@
                                           StrokeThickness="1.8" StrokeLineJoin="Round" StrokeStartLineCap="Round"
                                           StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
-                                <TextBlock Text="{StaticResource DropFile}" FontSize="21" FontWeight="SemiBold"
+                                <TextBlock Text="{StaticResource BatchDrop}" FontSize="21" FontWeight="SemiBold"
                                            TextAlignment="Center" Margin="0,9,0,0"/>
-                                <Button x:Name="SelectFileButton" Content="{StaticResource SelectFile}" Click="SelectFileButton_Click"
+                                <Button x:Name="SelectFileButton" AutomationProperties.AutomationId="SelectFileButton" Content="{StaticResource BatchChoose}" Click="SelectFileButton_Click"
                                         Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center" Margin="0,12,0,0"/>
                             </StackPanel>
                         </Border>
@@ -153,20 +153,74 @@
                                    Foreground="{StaticResource MutedBrush}" Margin="2,12,0,0"/>
                     </StackPanel>
                 </ScrollViewer>
+                <Grid x:Name="BatchPanel" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <StackPanel Margin="0,0,0,12">
+                        <WrapPanel>
+                            <Button x:Name="ChangeBatchButton" Content="{StaticResource BatchChoose}"
+                                    Click="SelectFileButton_Click" Margin="0,0,8,6"/>
+                            <Button x:Name="ViewBatchDetailsButton" Content="{StaticResource BatchViewDetails}"
+                                    AutomationProperties.AutomationId="ViewBatchDetailsButton"
+                                    Click="ViewBatchDetails_Click" Margin="0,0,0,6">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedItem, ElementName=BatchResults}" Value="{x:Null}">
+                                                <Setter Property="IsEnabled" Value="False"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                        </WrapPanel>
+                        <TextBlock Text="{StaticResource BatchTitle}" FontSize="24" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="BatchStatus" AutomationProperties.AutomationId="BatchStatus"
+                                   AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        <TextBlock Text="{StaticResource BatchHelp}" Foreground="{StaticResource MutedBrush}"
+                                   TextWrapping="Wrap" Margin="0,4,0,0"/>
+                    </StackPanel>
+                    <DataGrid x:Name="BatchResults" Grid.Row="1" AutomationProperties.AutomationId="BatchResults"
+                              AutomationProperties.Name="{StaticResource BatchTitle}"
+                              AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                              CanUserReorderColumns="False" CanUserSortColumns="False" IsReadOnly="True"
+                              SelectionMode="Single" SelectionUnit="FullRow" HeadersVisibility="Column"
+                              EnableRowVirtualization="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                              MouseDoubleClick="BatchResults_MouseDoubleClick" PreviewKeyDown="BatchResults_PreviewKeyDown"
+                              Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}">
+                        <DataGrid.RowStyle>
+                            <Style TargetType="DataGridRow">
+                                <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}"/>
+                                <Setter Property="ToolTip" Value="{Binding Path}"/>
+                                <Setter Property="MinHeight" Value="32"/>
+                            </Style>
+                        </DataGrid.RowStyle>
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="{StaticResource FileName}" Binding="{Binding FileName}" Width="1.3*" MinWidth="90"/>
+                            <DataGridTextColumn Header="{StaticResource BatchDomain}" Binding="{Binding Domain}" Width="1.2*" MinWidth="100"/>
+                            <DataGridTextColumn Header="{StaticResource BatchColumnStatus}" Binding="{Binding Status}" Width="*" MinWidth="143"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
                 <ScrollViewer x:Name="ResultScroll" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                     <StackPanel MaxWidth="720">
+                        <Button x:Name="BackToBatchButton" Content="{StaticResource BatchBack}" Visibility="Collapsed"
+                                AutomationProperties.AutomationId="BackToBatchButton" Click="BackToBatch_Click"
+                                HorizontalAlignment="Left" Margin="0,0,0,10"/>
                         <Border Style="{StaticResource PanelCard}">
                             <StackPanel>
                                 <DockPanel Margin="0,0,0,5">
-                                    <Button x:Name="ChangeFileButton" DockPanel.Dock="Right" Content="{StaticResource ChangeFile}"
+                                    <Button x:Name="ChangeFileButton" DockPanel.Dock="Right" Content="{StaticResource BatchChoose}"
                                             Click="SelectFileButton_Click" Margin="8,0,0,0"/>
                                     <TextBlock Text="{StaticResource SourceResult}" Foreground="{StaticResource AccentBrush}"
                                                FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 </DockPanel>
-                                <TextBlock x:Name="FileNameText" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="FileNameText" AutomationProperties.AutomationId="FileNameText" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                 <Border Background="{StaticResource AccentSoftBrush}" CornerRadius="8"
                                         Padding="12,9" Margin="0,12,0,5">
-                                    <TextBlock x:Name="ResultStatus" FontSize="16" FontWeight="SemiBold"
+                                    <TextBlock x:Name="ResultStatus" AutomationProperties.AutomationId="ResultStatus" FontSize="16" FontWeight="SemiBold"
                                                TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                                 </Border>
                                 <TextBlock x:Name="SourceSummary" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>

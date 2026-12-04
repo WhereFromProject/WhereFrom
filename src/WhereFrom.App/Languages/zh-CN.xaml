@@ -118,4 +118,19 @@
     <sys:String x:Key="PathDirectMatch">原路径、大小、修改时间和内容均匹配。相同内容仍可能来自副本。</sys:String>
     <sys:String x:Key="PathPossible">原路径存在。大小和修改时间相符，可能关联，内容未经验证。</sys:String>
     <sys:String x:Key="PathUnknown">无法验证原路径上的文件。这里显示当时的下载记录。</sys:String>
+    <sys:String x:Key="BatchTitle">批量查询结果</sys:String>
+    <sys:String x:Key="BatchChoose">选择文件 (_C)</sys:String>
+    <sys:String x:Key="BatchDrop">拖入一个或多个文件</sys:String>
+    <sys:String x:Key="BatchViewDetails">查看详情</sys:String>
+    <sys:String x:Key="BatchBack">返回批量结果</sys:String>
+    <sys:String x:Key="BatchHelp">双击某行或按回车查看详情。不会扫描文件夹。</sys:String>
+    <sys:String x:Key="BatchDomain">来源／引荐域名</sys:String>
+    <sys:String x:Key="BatchColumnStatus">查询状态</sys:String>
+    <sys:String x:Key="BatchLocalFiles">请拖入一个或多个本地文件。</sys:String>
+    <sys:String x:Key="BatchChecking">正在查询 {0} 个文件…</sys:String>
+    <sys:String x:Key="BatchChecked">已查询 {0} 个文件</sys:String>
+    <sys:String x:Key="BatchReferrerOnly">只有引荐页</sys:String>
+    <sys:String x:Key="BatchZoneOnly">只有 Windows 区域信息</sys:String>
+    <sys:String x:Key="BatchPossible">可能关联</sys:String>
+    <sys:String x:Key="BatchSourceConflict">来源不一致</sys:String>
 </ResourceDictionary>

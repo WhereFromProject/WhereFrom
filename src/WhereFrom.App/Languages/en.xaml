@@ -118,4 +118,19 @@
     <sys:String x:Key="PathDirectMatch">Original path, size, modified time and content match. This may still be a copy.</sys:String>
     <sys:String x:Key="PathPossible">The original path exists. Size and modified time match, but content was not verified.</sys:String>
     <sys:String x:Key="PathUnknown">Could not verify the file at the original path. This shows the historical download record.</sys:String>
+    <sys:String x:Key="BatchTitle">Batch results</sys:String>
+    <sys:String x:Key="BatchChoose">_Choose files</sys:String>
+    <sys:String x:Key="BatchDrop">Drop one or more files</sys:String>
+    <sys:String x:Key="BatchViewDetails">View details</sys:String>
+    <sys:String x:Key="BatchBack">Back to batch results</sys:String>
+    <sys:String x:Key="BatchHelp">Double-click a row or press Enter for details. Folders are not scanned.</sys:String>
+    <sys:String x:Key="BatchDomain">Source / referrer domain</sys:String>
+    <sys:String x:Key="BatchColumnStatus">Status</sys:String>
+    <sys:String x:Key="BatchLocalFiles">Drop one or more local files.</sys:String>
+    <sys:String x:Key="BatchChecking">Checking {0} files…</sys:String>
+    <sys:String x:Key="BatchChecked">{0} files checked</sys:String>
+    <sys:String x:Key="BatchReferrerOnly">Referring page only</sys:String>
+    <sys:String x:Key="BatchZoneOnly">Windows zone only</sys:String>
+    <sys:String x:Key="BatchPossible">Possible association</sys:String>
+    <sys:String x:Key="BatchSourceConflict">Conflicting sources</sys:String>
 </ResourceDictionary>

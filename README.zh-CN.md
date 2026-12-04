@@ -6,7 +6,7 @@
 
 WhereFrom 显示可用的下载地址、引用页面和 Windows 区域信息。它读取文件的 `Zone.Identifier` 数据流，也能查询本机记录的 Chrome／Edge 新下载。它不会补造缺失的历史，也不判断文件是否安全。查询不修改被检查文件或解除 Mark of the Web。
 
-**v0.4.0** 把「查文件」放在首位：可拖入文件、选择文件或从资源管理器右键打开。新版桌面端先展示查询结论，再按需展开证据。浏览器记录仍是可选功能，不装扩展也能查看 Windows 来源线索。
+**v0.5.0** 为桌面版加入批量查来源。可一次选中或拖入多个文件，在一张表里查看文件名、可用的域名和查询状态，打开任一结果可查看原来的单文件详情。浏览器扩展仍然可选。
 
 ```powershell
 wherefrom "C:\Users\YourName\Downloads\example.zip"
@@ -27,7 +27,7 @@ Windows Zone
 
 ## 当前能力
 
-| 功能 | WhereFrom v0.4.0 |
+| 功能 | WhereFrom v0.5.0 |
 | --- | --- |
 | 单文件查询 | 桌面选取、拖放、资源管理器右键或 CLI，支持版本 1 JSON |
 | 搜索下载记录 | 按文件名、来源域名、浏览器和下载时间查找已捕获的本地记录 |
@@ -37,9 +37,11 @@ Windows Zone
 
 当前开发机器没有完成 Chrome 实机验证。其余干净系统验收项见[发布检查清单](docs/release-validation.md)。
 
-## 安装 v0.4.0
+批量表区分有来源链接、只有引荐页、只有 Windows 区域、无线索和读取失败。浏览器记录仅可能关联时，不会把其域名当作已确认的来源。双击某一行、按回车，或选中后点「查看详情」即可打开单文件页。不会扫描文件夹。
 
-从 [v0.4.0 发布页](https://github.com/WhereFromProject/WhereFrom/releases/tag/v0.4.0)下载安装器或 ZIP，也可在 Windows x64 的仓库根目录构建：
+## 安装或构建
+
+公开的安装器和 ZIP 在 [GitHub Releases](https://github.com/WhereFromProject/WhereFrom/releases)。要构建当前代码，请在 Windows x64 的仓库根目录运行：
 
 ```powershell
 ./scripts/publish.ps1
