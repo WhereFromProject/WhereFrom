@@ -18,12 +18,32 @@ $realKind = if ($null -ne $realPath) { $userEnvironment.GetValueKind('Path') } e
 $userEnvironment.Dispose()
 $database = Join-Path $env:LOCALAPPDATA 'WhereFrom\wherefrom.db'
 $databaseHash = if (Test-Path -LiteralPath $database) { (Get-FileHash -LiteralPath $database -Algorithm SHA256).Hash } else { $null }
+$gui = Join-Path $install 'GUI\WhereFrom.App.exe'
+$rootShortcut = Join-Path $install 'WhereFrom (Desktop App).lnk'
+$startShortcut = Join-Path $install 'TestShortcuts\Start Menu\WhereFrom.lnk'
+$desktopShortcut = Join-Path $install 'TestShortcuts\Desktop\WhereFrom.lnk'
+$shell = New-Object -ComObject WScript.Shell
+function Assert-GuiShortcut([string]$Path) {
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw "Missing shortcut: $Path" }
+    $link = $shell.CreateShortcut($Path)
+    if ($link.TargetPath -ine $gui -or $link.WorkingDirectory -ine (Split-Path -Parent $gui) -or $link.Arguments) {
+        throw "Shortcut does not open the installed desktop app: $Path"
+    }
+}
 function Run-Setup {
-    param([switch]$UsePreviousDirectory)
+    param([switch]$UsePreviousDirectory, [switch]$DesktopIcon)
     $arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')
     if (-not $UsePreviousDirectory) { $arguments += ('/DIR="' + $install + '"') }
+    if ($DesktopIcon -and -not $UsePreviousDirectory) { $arguments += '/TASKS=desktopicon' }
     $p = Start-Process -FilePath $setup -ArgumentList $arguments -WindowStyle Hidden -Wait -PassThru
     if ($p.ExitCode -ne 0) { throw "Setup failed: $($p.ExitCode)" }
+    Assert-GuiShortcut $rootShortcut
+    Assert-GuiShortcut $startShortcut
+    if ($DesktopIcon) {
+        Assert-GuiShortcut $desktopShortcut
+    } elseif (Test-Path -LiteralPath $desktopShortcut) {
+        throw 'Desktop shortcut was created without opting in.'
+    }
     foreach ($browser in @('Chrome', 'Edge')) {
         $lower = $browser.ToLowerInvariant()
         $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("$testRoot\${browser}NativeMessagingHosts\org.wherefrom.provenance")
@@ -59,6 +79,9 @@ function Run-Setup {
 function Run-Uninstall {
     $p = Start-Process -FilePath (Join-Path $install 'unins000.exe') -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART') -WindowStyle Hidden -Wait -PassThru
     if ($p.ExitCode -ne 0) { throw "Uninstall failed: $($p.ExitCode)" }
+    foreach ($shortcut in @($rootShortcut, $startShortcut, $desktopShortcut)) {
+        if (Test-Path -LiteralPath $shortcut) { throw "Shortcut remained after uninstall: $shortcut" }
+    }
     $menu = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("$testRoot\Classes\*\shell\WhereFrom")
     if ($null -ne $menu) { $menu.Dispose(); throw 'Explorer file-menu registration remained after uninstall.' }
     $edge = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("$testRoot\EdgeNativeMessagingHosts\org.wherefrom.provenance")
@@ -81,13 +104,14 @@ try {
             $oldHost.Dispose()
             $original = '%USERPROFILE%\existing;;C:\Keep This\;'
             $key.SetValue('Path', $original, $kind)
-            Run-Setup
+            $desktopSelected = $kind -eq [Microsoft.Win32.RegistryValueKind]::ExpandString
+            Run-Setup -DesktopIcon:$desktopSelected
             $sample = Join-Path $work '右键 样本.txt'
             [IO.File]::WriteAllText($sample, 'Explorer argument smoke test')
             & (Join-Path $repo 'scripts/smoke-test-gui.ps1') -Executable (Join-Path $install 'GUI\WhereFrom.App.exe') -FilePath $sample
             $expected = $original + ';' + $install
             if ($key.GetValue('Path', '', $rawOption) -cne $expected -or $key.GetValueKind('Path') -ne $kind) { throw 'PATH text/type not preserved.' }
-            Run-Setup -UsePreviousDirectory
+            Run-Setup -UsePreviousDirectory -DesktopIcon:$desktopSelected
             if ($key.GetValue('Path', '', $rawOption) -cne $expected) { throw 'Duplicate PATH after reinstall.' }
             $uninstallKey = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Microsoft\Windows\CurrentVersion\Uninstall\WhereFrom-InstallerTest_is1')
             try {

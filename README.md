@@ -50,6 +50,8 @@ The second command requires [Inno Setup 6](https://jrsoftware.org/isinfo.php). O
 
 The installer runs for the current user without elevation, adds the CLI to the user PATH, registers the Native Host, and installs the GUI and the single-file Explorer menu. Open a new terminal after installation. Reinstalling keeps the existing installation directory; to change it, uninstall first. Uninstall removes installer-owned PATH, Host, and menu registrations while leaving `%LOCALAPPDATA%\WhereFrom\wherefrom.db` in place. The ZIP changes no system registrations by itself and includes registration/removal scripts. Both formats bundle .NET and need a writable user temporary directory.
 
+After installing, open **WhereFrom** from the Start menu or **WhereFrom (Desktop App)** from the installation folder. You can opt into a desktop shortcut during setup or launch the app from the final page. `wherefrom.exe` is the command-line tool. In the portable ZIP, open `GUI/WhereFrom.App.exe` directly.
+
 Load the extension manually in Chrome or Edge Developer mode using [the browser setup guide](docs/browser-setup.txt), also included in the package as `BROWSER-SETUP.txt`. It records only new completed downloads, not past history; failed, canceled, and incognito downloads are not saved. Browser extension removal is manual.
 
 The desktop app and CLI can read Windows file metadata without the browser extension. For optional browser recording, open **设置** (Settings) to find the setup guide. **下载记录** (Download history) appears when WhereFrom has local records. After your first captured download, return to the window or check for records in Settings.

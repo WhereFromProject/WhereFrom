@@ -25,11 +25,12 @@ Expand-Archive -LiteralPath artifacts/WhereFrom-0.4.0-win-x64.zip -DestinationPa
 ./scripts/test-upgrade-installer.ps1 -Compiler "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
 ```
 
-The installer tests use their own registry namespace. They do not replace the normal installation or delete the user's provenance database.
+The installer tests use their own registry namespace and shortcut locations. They do not replace the normal installation or delete the user's provenance database.
 
 ## Clean-machine acceptance
 
 Before loading any browser extension, verify the installed desktop app separately:
+- In the interactive installer, leave the desktop shortcut unchecked and verify none is created. On a fresh install with the option checked, verify the desktop shortcut, the Start menu entry and the top-level `WhereFrom (Desktop App)` shortcut open the GUI. Verify the final page can launch WhereFrom and a silent install does not launch it. Check that uninstall removes the shortcuts created by setup.
 - Open WhereFrom on a fresh account. It opens on 查文件, with no 下载记录 tab and no setup prompt. Browser setup instructions are available under 设置.
 - Use Explorer's context menu and drag-and-drop on a local file with a source URL, a file with only a ZoneId, and an ordinary file with no metadata. Verify that the results distinguish the three cases. Open a missing or inaccessible test file to verify the separate error state.
 - After capturing the first new download in the browser checks below, return to the desktop window or check for records in Settings. Verify that the history tab appears and remains available after reopening the app without the extension.

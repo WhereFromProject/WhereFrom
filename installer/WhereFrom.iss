@@ -25,6 +25,15 @@
   #define ExplorerKey "Software\Classes\*\shell\WhereFrom"
 #endif
 
+#define GuiExe "{app}\GUI\WhereFrom.App.exe"
+#ifdef InstallerTest
+  #define StartMenuLink "{app}\TestShortcuts\Start Menu\WhereFrom"
+  #define DesktopLink "{app}\TestShortcuts\Desktop\WhereFrom"
+#else
+  #define StartMenuLink "{autoprograms}\WhereFrom"
+  #define DesktopLink "{userdesktop}\WhereFrom"
+#endif
+
 [Setup]
 AppId={#Identity}
 AppName=WhereFrom
@@ -44,7 +53,7 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 ChangesEnvironment=yes
-UninstallDisplayIcon={app}\GUI\WhereFrom.App.exe
+UninstallDisplayIcon={#GuiExe}
 LicenseFile={#PackageDir}\LICENSE
 CloseApplications=yes
 RestartApplications=no
@@ -52,11 +61,19 @@ RestartApplications=no
 [Files]
 Source: "{#PackageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+
 [Icons]
-Name: "{autoprograms}\WhereFrom"; Filename: "{app}\GUI\WhereFrom.App.exe"
+Name: "{#StartMenuLink}"; Filename: "{#GuiExe}"; WorkingDir: "{app}\GUI"
+Name: "{#DesktopLink}"; Filename: "{#GuiExe}"; WorkingDir: "{app}\GUI"; Tasks: desktopicon
+Name: "{app}\WhereFrom (Desktop App)"; Filename: "{#GuiExe}"; WorkingDir: "{app}\GUI"
+
+[Run]
+Filename: "{#GuiExe}"; Description: "{cm:LaunchProgram,WhereFrom}"; WorkingDir: "{app}\GUI"; Flags: nowait postinstall skipifsilent
 
 [Messages]
-FinishedLabel=WhereFrom is installed. Close all terminal windows and open a new terminal, then run wherefrom --version from any directory.
+FinishedLabel=Open WhereFrom from the Start menu, or choose to launch it now. For command-line use, open a new terminal and run wherefrom --version.
 
 [Code]
 const
@@ -222,7 +239,7 @@ end;
 
 function ExplorerCommand: String;
 begin
-  Result := '"' + ExpandConstant('{app}\GUI\WhereFrom.App.exe') + '" "%1"';
+  Result := '"' + ExpandConstant('{#GuiExe}') + '" "%1"';
 end;
 
 procedure RegisterExplorer;
@@ -235,12 +252,12 @@ begin
        not RegQueryStringValue(HKCU, ExplorerKey + '\command', '', Existing) or
        (Existing <> Owned) then Exit;
   end;
-  if not FileExists(ExpandConstant('{app}\GUI\WhereFrom.App.exe')) then
+  if not FileExists(ExpandConstant('{#GuiExe}')) then
     RaiseException('GUI executable is missing.');
   if not RegWriteStringValue(HKCU, StateKey, 'ExplorerCommand', Command) or
      not RegWriteStringValue(HKCU, ExplorerKey, '', '查看文件来源 (WhereFrom)') or
      not RegWriteStringValue(HKCU, ExplorerKey, 'Icon',
-       ExpandConstant('{app}\GUI\WhereFrom.App.exe')) or
+       ExpandConstant('{#GuiExe}')) or
      not RegWriteStringValue(HKCU, ExplorerKey, 'MultiSelectModel', 'Single') or
      not RegWriteStringValue(HKCU, ExplorerKey + '\command', '', Command) then
     RaiseException('Unable to register the Explorer menu.');
@@ -258,7 +275,7 @@ begin
        (Existing = '查看文件来源 (WhereFrom)') then
       RegDeleteValue(HKCU, ExplorerKey, '');
     if RegQueryStringValue(HKCU, ExplorerKey, 'Icon', Existing) and
-       (Existing = ExpandConstant('{app}\GUI\WhereFrom.App.exe')) then
+       (Existing = ExpandConstant('{#GuiExe}')) then
       RegDeleteValue(HKCU, ExplorerKey, 'Icon');
     if RegQueryStringValue(HKCU, ExplorerKey, 'MultiSelectModel', Existing) and
        (Existing = 'Single') then

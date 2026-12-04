@@ -50,6 +50,8 @@ Windows Zone
 
 安装器无需提权，为当前用户安装 CLI、GUI 和单文件资源管理器右键入口，将 CLI 目录加入用户 PATH，并注册 Native Host。安装后请重新打开终端。重复安装沿用原目录；更换目录需先卸载。卸载时清理安装器拥有的 PATH、Host 和右键注册项，但保留 `%LOCALAPPDATA%\WhereFrom\wherefrom.db`。便携 ZIP 本身不修改系统注册项，包内提供 Host 注册与卸载脚本。两种形式都自带 .NET，并需要可写的用户临时目录。
 
+安装后，从开始菜单打开 **WhereFrom**，或者双击安装目录顶层的 **WhereFrom (Desktop App)**。安装时可选创建桌面快捷方式，安装完成后也可直接打开。顶层的 `wherefrom.exe` 是命令行工具。使用便携 ZIP 时，直接打开 `GUI/WhereFrom.App.exe`。
+
 按照[浏览器安装说明](docs/browser-setup.txt)在 Chrome 或 Edge 的开发者模式下手动加载扩展；发布包内同样提供 `BROWSER-SETUP.txt`。扩展只记录此后完成的新下载，不导入旧历史；失败、取消和无痕下载不入库。扩展本身需在浏览器中手动移除。
 
 不装浏览器扩展，桌面端和 CLI 仍能读取 Windows 文件元数据。如需记录浏览器之后的下载，在「设置」查看连接说明。本机已有记录时才会显示「下载记录」。首次捕获后，切回窗口或在「设置」中检查下载记录。
