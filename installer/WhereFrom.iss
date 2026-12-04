@@ -60,6 +60,13 @@ SetupIconFile={#LocalBrandIcon}
 LicenseFile={#PackageDir}\LICENSE
 CloseApplications=yes
 RestartApplications=no
+LanguageDetectionMethod=none
+UsePreviousLanguage=no
+ShowLanguageDialog=yes
+
+[Languages]
+Name: "en"; MessagesFile: "compiler:Default.isl"
+Name: "zhcn"; MessagesFile: "languages\ChineseSimplified.isl"
 
 [Files]
 Source: "{#PackageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -68,15 +75,48 @@ Source: "{#PackageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Icons]
-Name: "{#StartMenuLink}"; Filename: "{#GuiExe}"; WorkingDir: "{app}\GUI"
-Name: "{#DesktopLink}"; Filename: "{#GuiExe}"; WorkingDir: "{app}\GUI"; Tasks: desktopicon
-Name: "{app}\WhereFrom (Desktop App)"; Filename: "{#GuiExe}"; WorkingDir: "{app}\GUI"
+Name: "{#StartMenuLink}"; Filename: "{#GuiExe}"; WorkingDir: "{app}\GUI"; Comment: "{cm:OpenDesktopApp}"
+Name: "{#DesktopLink}"; Filename: "{#GuiExe}"; WorkingDir: "{app}\GUI"; Comment: "{cm:OpenDesktopApp}"; Tasks: desktopicon
+Name: "{app}\WhereFrom (Desktop App)"; Filename: "{#GuiExe}"; WorkingDir: "{app}\GUI"; Comment: "{cm:OpenDesktopApp}"
 
 [Run]
 Filename: "{#GuiExe}"; Description: "{cm:LaunchProgram,WhereFrom}"; WorkingDir: "{app}\GUI"; Flags: nowait postinstall skipifsilent
 
 [Messages]
-FinishedLabel=Open WhereFrom from the Start menu, or choose to launch it now. For command-line use, open a new terminal and run wherefrom --version.
+en.FinishedLabel=Open WhereFrom from the Start menu, or choose to launch it now. For command-line use, open a new terminal and run wherefrom --version.
+zhcn.FinishedLabel=可以从开始菜单打开 WhereFrom，也可以选择立即启动。要使用命令行工具，请打开新的终端并运行 wherefrom --version。
+
+[CustomMessages]
+en.OpenDesktopApp=Open the WhereFrom desktop app
+zhcn.OpenDesktopApp=打开 WhereFrom 桌面版
+en.ExplorerLabel=Check file origin (WhereFrom)
+zhcn.ExplorerLabel=查看文件来源 (WhereFrom)
+en.InstallPathSemicolon=The installation directory cannot contain a semicolon.
+zhcn.InstallPathSemicolon=安装目录不能包含分号。
+en.ReadPathError=Unable to read the user PATH.
+zhcn.ReadPathError=无法读取用户 PATH。
+en.ReadPathTypeError=Unable to read the user PATH type.
+zhcn.ReadPathTypeError=无法读取用户 PATH 的数据类型。
+en.InvalidPathType=The user PATH is not a string. It has not been changed.
+zhcn.InvalidPathType=用户 PATH 不是字符串，未对其进行更改。
+en.UpdatePathError=Unable to update the user PATH.
+zhcn.UpdatePathError=无法更新用户 PATH。
+en.RecordPathError=Unable to record PATH ownership.
+zhcn.RecordPathError=无法记录由 WhereFrom 添加的 PATH 条目。
+en.MissingNativeHost=Native Host executable is missing.
+zhcn.MissingNativeHost=找不到浏览器连接组件的可执行文件。
+en.BackupNativeHostError=Unable to preserve the previous Native Host registration.
+zhcn.BackupNativeHostError=无法备份之前的浏览器连接注册项。
+en.WriteNativeHostManifestError=Unable to write the Native Host manifest.
+zhcn.WriteNativeHostManifestError=无法写入浏览器连接组件的清单。
+en.RegisterNativeHostError=Unable to register the Native Host.
+zhcn.RegisterNativeHostError=无法注册浏览器连接组件。
+en.RestoreNativeHostError=Unable to restore the previous Native Host registration.
+zhcn.RestoreNativeHostError=无法恢复之前的浏览器连接注册项。
+en.MissingDesktopApp=GUI executable is missing.
+zhcn.MissingDesktopApp=找不到桌面版可执行文件。
+en.RegisterExplorerError=Unable to register the Explorer menu.
+zhcn.RegisterExplorerError=无法注册文件资源管理器右键菜单。
 
 [Code]
 const
@@ -141,13 +181,13 @@ begin
   Result := 2;
   if not RegValueExists(HKCU, EnvKey, 'Path') then Exit;
   if RegOpenKeyEx(HKCU, EnvKey, 0, 1, Handle) <> 0 then
-    RaiseException('Unable to read the user PATH.');
+    RaiseException(CustomMessage('ReadPathError'));
   try
     Size := 0;
     Code := RegQueryValueEx(Handle, 'Path', 0, Kind, 0, Size);
-    if Code <> 0 then RaiseException('Unable to read the user PATH type.');
+    if Code <> 0 then RaiseException(CustomMessage('ReadPathTypeError'));
     if (Kind <> 1) and (Kind <> 2) then
-      RaiseException('The user PATH is not a string. It has not been changed.');
+      RaiseException(CustomMessage('InvalidPathType'));
     Result := Kind;
   finally
     RegCloseKey(Handle);
@@ -159,7 +199,7 @@ var OK: Boolean;
 begin
   if Kind = 1 then OK := RegWriteStringValue(HKCU, EnvKey, 'Path', Value)
   else OK := RegWriteExpandStringValue(HKCU, EnvKey, 'Path', Value);
-  if not OK then RaiseException('Unable to update the user PATH.');
+  if not OK then RaiseException(CustomMessage('UpdatePathError'));
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -167,7 +207,7 @@ var Kind: LongWord;
 begin
   Result := '';
   if Pos(';', ExpandConstant('{app}')) > 0 then begin
-    Result := 'The installation directory cannot contain a semicolon.';
+    Result := CustomMessage('InstallPathSemicolon');
     Exit;
   end;
   try
@@ -205,16 +245,16 @@ begin
   ManifestPath := HostManifestPath(Browser);
   BackupName := 'Previous' + Browser + 'Host';
   if not FileExists(ExpandConstant('{app}\NativeHost\WhereFrom.NativeHost.exe')) then
-    RaiseException('Native Host executable is missing.');
+    RaiseException(CustomMessage('MissingNativeHost'));
   if RegQueryStringValue(HKCU, Key, '', Existing) and
      (Normalized(Existing) <> Normalized(ManifestPath)) and
      not RegValueExists(HKCU, StateKey, BackupName) then
     if not RegWriteStringValue(HKCU, StateKey, BackupName, Existing) then
-      RaiseException('Unable to preserve the previous Native Host registration.');
+      RaiseException(CustomMessage('BackupNativeHostError'));
   if not SaveStringToFile(ManifestPath, Utf8Encode(HostManifest), False) then
-    RaiseException('Unable to write the Native Host manifest.');
+    RaiseException(CustomMessage('WriteNativeHostManifestError'));
   if not RegWriteStringValue(HKCU, Key, '', ManifestPath) then
-    RaiseException('Unable to register the Native Host.');
+    RaiseException(CustomMessage('RegisterNativeHostError'));
 end;
 
 procedure UnregisterHost(Browser: String);
@@ -228,7 +268,7 @@ begin
      (Normalized(Registered) = Normalized(ManifestPath)) then begin
     if RegQueryStringValue(HKCU, StateKey, BackupName, Previous) then begin
       if not RegWriteStringValue(HKCU, Key, '', Previous) then
-        RaiseException('Unable to restore the previous Native Host registration.');
+        RaiseException(CustomMessage('RestoreNativeHostError'));
     end else begin
       RegDeleteValue(HKCU, Key, '');
       RegDeleteKeyIfEmpty(HKCU, Key);
@@ -246,9 +286,10 @@ begin
 end;
 
 procedure RegisterExplorer;
-var Command, Existing, Owned: String;
+var Command, Existing, Owned, LabelText: String;
 begin
   Command := ExplorerCommand;
+  LabelText := CustomMessage('ExplorerLabel');
   { Do not take over an existing user-defined menu. }
   if RegKeyExists(HKCU, ExplorerKey) then begin
     if not RegQueryStringValue(HKCU, StateKey, 'ExplorerCommand', Owned) or
@@ -256,26 +297,30 @@ begin
        (Existing <> Owned) then Exit;
   end;
   if not FileExists(ExpandConstant('{#GuiExe}')) then
-    RaiseException('GUI executable is missing.');
+    RaiseException(CustomMessage('MissingDesktopApp'));
   if not RegWriteStringValue(HKCU, StateKey, 'ExplorerCommand', Command) or
-     not RegWriteStringValue(HKCU, ExplorerKey, '', '查看文件来源 (WhereFrom)') or
+     not RegWriteStringValue(HKCU, StateKey, 'ExplorerLabel', LabelText) or
+     not RegWriteStringValue(HKCU, ExplorerKey, '', LabelText) or
      not RegWriteStringValue(HKCU, ExplorerKey, 'Icon',
        ExpandConstant('{#GuiExe}')) or
      not RegWriteStringValue(HKCU, ExplorerKey, 'MultiSelectModel', 'Single') or
      not RegWriteStringValue(HKCU, ExplorerKey + '\command', '', Command) then
-    RaiseException('Unable to register the Explorer menu.');
+    RaiseException(CustomMessage('RegisterExplorerError'));
 end;
 
 procedure UnregisterExplorer;
-var Owned, Existing: String;
+var Owned, Existing, LabelText: String;
 begin
   if not RegQueryStringValue(HKCU, StateKey, 'ExplorerCommand', Owned) then Exit;
+  { Older installers always wrote the Chinese label without storing it. }
+  if not RegQueryStringValue(HKCU, StateKey, 'ExplorerLabel', LabelText) then
+    LabelText := '查看文件来源 (WhereFrom)';
   if RegQueryStringValue(HKCU, ExplorerKey + '\command', '', Existing) and
      (Existing = Owned) then begin
     RegDeleteValue(HKCU, ExplorerKey + '\command', '');
     RegDeleteKeyIfEmpty(HKCU, ExplorerKey + '\command');
     if RegQueryStringValue(HKCU, ExplorerKey, '', Existing) and
-       (Existing = '查看文件来源 (WhereFrom)') then
+       (Existing = LabelText) then
       RegDeleteValue(HKCU, ExplorerKey, '');
     if RegQueryStringValue(HKCU, ExplorerKey, 'Icon', Existing) and
        (Existing = ExpandConstant('{#GuiExe}')) then
@@ -286,6 +331,7 @@ begin
     RegDeleteKeyIfEmpty(HKCU, ExplorerKey);
   end;
   RegDeleteValue(HKCU, StateKey, 'ExplorerCommand');
+  RegDeleteValue(HKCU, StateKey, 'ExplorerLabel');
 end;
 procedure CurStepChanged(Step: TSetupStep);
 var Value, Entry: String; Kind: LongWord;
@@ -296,11 +342,11 @@ begin
   Value := '';
   if RegValueExists(HKCU, EnvKey, 'Path') and
      not RegQueryStringValue(HKCU, EnvKey, 'Path', Value) then
-    RaiseException('Unable to read the user PATH.');
+    RaiseException(CustomMessage('ReadPathError'));
   if not HasEntry(Value, Entry) then begin
     { Ownership survives reinstall; a pre-existing entry is never claimed. }
     if not RegWriteStringValue(HKCU, StateKey, 'AddedPath', Entry) then
-      RaiseException('Unable to record PATH ownership.');
+      RaiseException(CustomMessage('RecordPathError'));
     if Value = '' then Value := Entry
     else Value := Value + ';' + Entry;
     WritePath(Value, Kind);
@@ -321,7 +367,7 @@ begin
     Kind := PathKind;
     if RegValueExists(HKCU, EnvKey, 'Path') then begin
       if not RegQueryStringValue(HKCU, EnvKey, 'Path', Value) then
-        RaiseException('Unable to read the user PATH.');
+        RaiseException(CustomMessage('ReadPathError'));
       WritePath(WithoutEntry(Value, Entry), Kind);
     end;
   end;

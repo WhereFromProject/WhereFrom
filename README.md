@@ -52,6 +52,8 @@ The installer runs for the current user without elevation, adds the CLI to the u
 
 After installing, open **WhereFrom** from the Start menu or **WhereFrom (Desktop App)** from the installation folder. You can opt into a desktop shortcut during setup or launch the app from the final page. `wherefrom.exe` is the command-line tool. In the portable ZIP, open `GUI/WhereFrom.App.exe` directly.
 
+Setup opens with an English / Simplified Chinese language chooser and selects English by default. The desktop app also starts in English on a fresh profile. Change its display language at **Settings → Display language**; WhereFrom applies and remembers the selection independently of Setup.
+
 Load the extension manually in Chrome or Edge Developer mode using [the browser setup guide](docs/browser-setup.txt), also included in the package as `BROWSER-SETUP.txt`. It records only new completed downloads, not past history; failed, canceled, and incognito downloads are not saved. Browser extension removal is manual.
 
 The desktop app and CLI can read Windows file metadata without the browser extension. For optional browser recording, open **设置** (Settings) to find the setup guide. **下载记录** (Download history) appears when WhereFrom has local records. After your first captured download, return to the window or check for records in Settings.

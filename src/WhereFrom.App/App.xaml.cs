@@ -7,6 +7,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        UiLanguage.Initialize();
 #if WHEREFROM_BRANDED
         var icon = new System.Windows.Media.Imaging.IconBitmapDecoder(
             new Uri("pack://application:,,,/BrandIcon.ico"),

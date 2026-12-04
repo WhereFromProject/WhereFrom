@@ -42,10 +42,10 @@
                 <Expander Header="{Binding DetailsLabel}" Margin="0,5,0,0"
                           Visibility="{Binding HasDetails, Converter={StaticResource VisibleIf}}">
                     <StackPanel Margin="0,4,0,0">
-                        <TextBox Text="{Binding Path, Mode=OneWay}" AutomationProperties.Name="记录路径"
+                        <TextBox Text="{Binding Path, Mode=OneWay}" AutomationProperties.Name="{StaticResource RecordPath}"
                                  Style="{StaticResource ReadOnlyField}"
                                  Visibility="{Binding HasPath, Converter={StaticResource VisibleIf}}"/>
-                        <TextBlock Text="Windows 原始网址可能包含敏感参数。" TextWrapping="Wrap" Margin="0,4,0,4"
+                        <TextBlock Text="{StaticResource PrivateUrls}" TextWrapping="Wrap" Margin="0,4,0,4"
                                    Visibility="{Binding IsWindows, Converter={StaticResource VisibleIf}}"/>
                         <ItemsControl ItemsSource="{Binding Urls}">
                             <ItemsControl.ItemContainerStyle>
@@ -116,7 +116,7 @@
                 </DockPanel>
             </ControlTemplate>
         </TabControl.Template>
-        <TabItem x:Name="FileTab" Header="查文件">
+        <TabItem x:Name="FileTab" Header="{StaticResource FileTabTitle}">
             <Grid Margin="22,16,22,14">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="*"/>
@@ -124,8 +124,8 @@
                 </Grid.RowDefinitions>
                 <ScrollViewer x:Name="DropPanel" VerticalScrollBarVisibility="Auto">
                     <StackPanel MaxWidth="720">
-                        <TextBlock Text="这个文件从哪来？" FontSize="30" FontWeight="SemiBold" Foreground="{StaticResource InkBrush}" TextWrapping="Wrap"/>
-                        <TextBlock Text="查看 Windows 和浏览器为文件留下的来源线索。" Foreground="{StaticResource MutedBrush}"
+                        <TextBlock Text="{StaticResource WhereFromTitle}" FontSize="30" FontWeight="SemiBold" Foreground="{StaticResource InkBrush}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{StaticResource WhereFromIntro}" Foreground="{StaticResource MutedBrush}"
                                    TextWrapping="Wrap" Margin="0,5,0,16"/>
                         <Border CornerRadius="16" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
                                 Padding="18,13">
@@ -143,13 +143,13 @@
                                           StrokeThickness="1.8" StrokeLineJoin="Round" StrokeStartLineCap="Round"
                                           StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
-                                <TextBlock Text="拖入一个文件" FontSize="21" FontWeight="SemiBold"
+                                <TextBlock Text="{StaticResource DropFile}" FontSize="21" FontWeight="SemiBold"
                                            TextAlignment="Center" Margin="0,9,0,0"/>
-                                <Button x:Name="SelectFileButton" Content="选择文件 (_O)" Click="SelectFileButton_Click"
+                                <Button x:Name="SelectFileButton" Content="{StaticResource SelectFile}" Click="SelectFileButton_Click"
                                         Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center" Margin="0,12,0,0"/>
                             </StackPanel>
                         </Border>
-                        <TextBlock Text="只读查询 · 不修改文件 · 查文件无需扩展" FontSize="12" TextWrapping="Wrap"
+                        <TextBlock Text="{StaticResource ReadOnlyNotice}" FontSize="12" TextWrapping="Wrap"
                                    Foreground="{StaticResource MutedBrush}" Margin="2,12,0,0"/>
                     </StackPanel>
                 </ScrollViewer>
@@ -158,9 +158,9 @@
                         <Border Style="{StaticResource PanelCard}">
                             <StackPanel>
                                 <DockPanel Margin="0,0,0,5">
-                                    <Button x:Name="ChangeFileButton" DockPanel.Dock="Right" Content="换一个文件 (_O)"
+                                    <Button x:Name="ChangeFileButton" DockPanel.Dock="Right" Content="{StaticResource ChangeFile}"
                                             Click="SelectFileButton_Click" Margin="8,0,0,0"/>
-                                    <TextBlock Text="来源结果" Foreground="{StaticResource AccentBrush}"
+                                    <TextBlock Text="{StaticResource SourceResult}" Foreground="{StaticResource AccentBrush}"
                                                FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 </DockPanel>
                                 <TextBlock x:Name="FileNameText" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap"/>
@@ -174,22 +174,22 @@
                             </StackPanel>
                         </Border>
                         <StackPanel x:Name="EvidencePanel" Visibility="Collapsed" Margin="0,14,0,0">
-                            <TextBlock Text="证据详情" FontWeight="SemiBold" Margin="2,0,0,7"/>
-                            <GroupBox Header="Windows 元数据" Style="{StaticResource Section}">
+                            <TextBlock Text="{StaticResource EvidenceDetails}" FontWeight="SemiBold" Margin="2,0,0,7"/>
+                            <GroupBox Header="{StaticResource WindowsMetadata}" Style="{StaticResource Section}">
                                 <StackPanel>
                                     <ContentControl x:Name="WindowsEvidence" ContentTemplate="{StaticResource EvidenceFields}"/>
-                                    <Expander x:Name="RawMetadataExpander" Header="原始 Zone.Identifier (_R)" Visibility="Collapsed">
+                                    <Expander x:Name="RawMetadataExpander" Header="{StaticResource RawZoneAccess}" Visibility="Collapsed">
                                         <StackPanel>
-                                            <TextBlock Text="原始元数据可能包含敏感参数和私人网址。分享前请检查内容。"
+                                            <TextBlock Text="{StaticResource RawWarning}"
                                                        TextWrapping="Wrap" Margin="0,6,0,0"/>
                                             <TextBox x:Name="RawMetadataText" Style="{StaticResource ReadOnlyField}"
-                                                     AutomationProperties.Name="原始 Zone.Identifier"
+                                                     AutomationProperties.Name="{StaticResource RawZone}"
                                                      MaxHeight="210" VerticalScrollBarVisibility="Auto"/>
                                         </StackPanel>
                                     </Expander>
                                 </StackPanel>
                             </GroupBox>
-                            <GroupBox x:Name="BrowserEvidenceGroup" Header="浏览器记录" Style="{StaticResource Section}">
+                            <GroupBox x:Name="BrowserEvidenceGroup" Header="{StaticResource BrowserEvidence}" Style="{StaticResource Section}">
                                 <StackPanel>
                                     <TextBlock x:Name="BrowserStatus" TextWrapping="Wrap"/>
                                     <ItemsControl x:Name="BrowserEvidence" ItemTemplate="{StaticResource EvidenceFields}">
@@ -201,9 +201,9 @@
                                     </ItemsControl>
                                 </StackPanel>
                             </GroupBox>
-                            <Expander x:Name="FilePathExpander" Header="当前文件的完整路径">
+                            <Expander x:Name="FilePathExpander" Header="{StaticResource CurrentPath}">
                                 <TextBox x:Name="FilePathText" Style="{StaticResource ReadOnlyField}"
-                                         AutomationProperties.Name="当前文件的完整路径"/>
+                                         AutomationProperties.Name="{StaticResource CurrentPath}"/>
                             </Expander>
                         </StackPanel>
                     </StackPanel>
@@ -222,27 +222,42 @@
                 </TextBlock>
             </Grid>
         </TabItem>
-        <TabItem x:Name="HistoryTab" Header="下载记录" Visibility="Collapsed">
+        <TabItem x:Name="HistoryTab" Header="{StaticResource HistoryTitle}" Visibility="Collapsed">
             <local:DownloadHistoryView x:Name="HistoryView"/>
         </TabItem>
-        <TabItem x:Name="SettingsTab" Header="设置">
+        <TabItem x:Name="SettingsTab" Header="{StaticResource SettingsTitle}">
             <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="22,16,22,14">
                 <StackPanel MaxWidth="720">
-                    <TextBlock Text="设置" FontSize="30" FontWeight="SemiBold" Margin="0,0,0,16"/>
+                    <TextBlock Text="{StaticResource SettingsTitle}" FontSize="30" FontWeight="SemiBold" Margin="0,0,0,16"/>
+                    <Border Style="{StaticResource PanelCard}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="{StaticResource LanguageTitle}" FontSize="19" FontWeight="SemiBold"/>
+                            <TextBlock Text="{StaticResource LanguageHelp}" Margin="0,6,0,8" TextWrapping="Wrap"/>
+                            <ComboBox x:Name="LanguagePicker" Width="160" HorizontalAlignment="Left"
+                                      AutomationProperties.AutomationId="LanguagePicker"
+                                      AutomationProperties.Name="{StaticResource LanguageTitle}"
+                                      SelectionChanged="LanguagePicker_SelectionChanged">
+                                <ComboBoxItem Tag="en" Content="English"/>
+                                <ComboBoxItem Tag="zh-CN" Content="简体中文"/>
+                            </ComboBox>
+                            <TextBlock x:Name="LanguageStatus" Margin="0,6,0,0" TextWrapping="Wrap"
+                                       AutomationProperties.LiveSetting="Polite" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </Border>
                     <Border Style="{StaticResource PanelCard}">
                         <StackPanel>
-                            <TextBlock Text="浏览器下载记录（可选）" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <TextBlock Text="{StaticResource BrowserOptional}" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap"/>
                             <TextBlock Margin="0,8,0,0" TextWrapping="Wrap"
-                                       Text="查文件无需扩展。启用扩展后，WhereFrom 才会在此电脑保存 Chrome 或 Edge 此后完成的新下载；不导入旧历史，不记录无痕下载。"/>
-                            <Button x:Name="BrowserGuideButton" Content="查看连接浏览器说明" Click="BrowserGuide_Click"
+                                       Text="{StaticResource BrowserHelp}"/>
+                            <Button x:Name="BrowserGuideButton" Content="{StaticResource BrowserGuide}" Click="BrowserGuide_Click"
                                     HorizontalAlignment="Left" Padding="12,5" Margin="0,12,0,0" Visibility="Collapsed"/>
                             <TextBlock x:Name="BrowserGuideStatus" TextWrapping="Wrap" Margin="0,6,0,0"
                                        AutomationProperties.LiveSetting="Polite"/>
                             <TextBlock x:Name="HistoryAvailabilityStatus" Margin="0,12,0,0" TextWrapping="Wrap"
                                        AutomationProperties.LiveSetting="Polite"/>
                             <WrapPanel Margin="0,8,0,0">
-                                <Button Content="检查下载记录" Click="RefreshHistory_Click" Padding="12,5" Margin="0,0,8,0"/>
-                                <Button x:Name="OpenHistoryButton" Content="打开下载记录" Click="OpenHistory_Click"
+                                <Button Content="{StaticResource CheckDownloads}" Click="RefreshHistory_Click" Padding="12,5" Margin="0,0,8,0"/>
+                                <Button x:Name="OpenHistoryButton" Content="{StaticResource OpenDownloads}" Click="OpenHistory_Click"
                                         Padding="12,5" Visibility="Collapsed"/>
                             </WrapPanel>
                         </StackPanel>

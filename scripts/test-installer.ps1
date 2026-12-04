@@ -31,10 +31,11 @@ function Assert-GuiShortcut([string]$Path) {
     }
 }
 function Run-Setup {
-    param([switch]$UsePreviousDirectory, [switch]$DesktopIcon)
+    param([switch]$UsePreviousDirectory, [switch]$DesktopIcon, [ValidateSet('', 'en', 'zhcn')][string]$Language = '')
     $arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')
     if (-not $UsePreviousDirectory) { $arguments += ('/DIR="' + $install + '"') }
     if ($DesktopIcon -and -not $UsePreviousDirectory) { $arguments += '/TASKS=desktopicon' }
+    if ($Language) { $arguments += "/LANG=$Language" }
     $p = Start-Process -FilePath $setup -ArgumentList $arguments -WindowStyle Hidden -Wait -PassThru
     if ($p.ExitCode -ne 0) { throw "Setup failed: $($p.ExitCode)" }
     Assert-GuiShortcut $rootShortcut
@@ -60,9 +61,10 @@ function Run-Setup {
     $menu = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("$testRoot\Classes\*\shell\WhereFrom")
     $menuCommand = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("$testRoot\Classes\*\shell\WhereFrom\command")
     try {
+        $expectedMenuLabel = if ($Language -eq 'zhcn') { '查看文件来源 (WhereFrom)' } else { 'Check file origin (WhereFrom)' }
         $expectedCommand = '"' + (Join-Path $install 'GUI\WhereFrom.App.exe') + '" "%1"'
         if ($null -eq $menu -or $null -eq $menuCommand -or
-            $menu.GetValue('') -cne '查看文件来源 (WhereFrom)' -or
+            $menu.GetValue('') -cne $expectedMenuLabel -or
             $menu.GetValue('MultiSelectModel') -cne 'Single' -or
             $menuCommand.GetValue('') -cne $expectedCommand) {
             throw 'Explorer file-menu registration or quoted file parameter is wrong.'
@@ -105,13 +107,15 @@ try {
             $original = '%USERPROFILE%\existing;;C:\Keep This\;'
             $key.SetValue('Path', $original, $kind)
             $desktopSelected = $kind -eq [Microsoft.Win32.RegistryValueKind]::ExpandString
-            Run-Setup -DesktopIcon:$desktopSelected
+            $initialLanguage = if ($desktopSelected) { 'zhcn' } else { '' }
+            Run-Setup -DesktopIcon:$desktopSelected -Language $initialLanguage
             $sample = Join-Path $work '右键 样本.txt'
             [IO.File]::WriteAllText($sample, 'Explorer argument smoke test')
             & (Join-Path $repo 'scripts/smoke-test-gui.ps1') -Executable (Join-Path $install 'GUI\WhereFrom.App.exe') -FilePath $sample
             $expected = $original + ';' + $install
             if ($key.GetValue('Path', '', $rawOption) -cne $expected -or $key.GetValueKind('Path') -ne $kind) { throw 'PATH text/type not preserved.' }
-            Run-Setup -UsePreviousDirectory -DesktopIcon:$desktopSelected
+            $reinstallLanguage = if ($desktopSelected) { '' } else { 'zhcn' }
+            Run-Setup -UsePreviousDirectory -DesktopIcon:$desktopSelected -Language $reinstallLanguage
             if ($key.GetValue('Path', '', $rawOption) -cne $expected) { throw 'Duplicate PATH after reinstall.' }
             $uninstallKey = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Microsoft\Windows\CurrentVersion\Uninstall\WhereFrom-InstallerTest_is1')
             try {
@@ -143,7 +147,7 @@ try {
             if ($key.GetValue('Path', '', $rawOption) -cne ($original + ';C:\LaterAddition') -or $key.GetValueKind('Path') -ne $kind) { throw 'Uninstall damaged PATH.' }
             if (-not (Test-Path (Join-Path $install 'keep-user-file.txt'))) { throw 'Uninstall deleted an unrelated file.' }
             [IO.File]::Delete((Join-Path $install 'keep-user-file.txt'))
-            Write-Output "PASS: $kind install/reinstall/uninstall, PATH preservation, unrelated-file preservation."
+            Write-Output "PASS: $kind bilingual install/reinstall/uninstall, PATH preservation, unrelated-file preservation."
         } finally { $key.Dispose() }
     }
     $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey("$testRoot\Environment")

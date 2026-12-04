@@ -33,6 +33,8 @@ To build with the approved Windows icon, place a local copy at `artifacts/brandi
 
 ## Clean-machine acceptance
 
+On a fresh profile, verify the installer selects English in the language chooser and runs through the translated wizard in Simplified Chinese when selected. The desktop app should still open in English after a Chinese install. Switch to Simplified Chinese in Settings, verify the lookup result and download-history labels, close and reopen the app to confirm the preference persists, then switch back to English. Command-line output is unchanged.
+
 Before loading any browser extension, verify the installed desktop app separately:
 - In the interactive installer, leave the desktop shortcut unchecked and verify none is created. On a fresh install with the option checked, verify the desktop shortcut, the Start menu entry and the top-level `WhereFrom (Desktop App)` shortcut open the GUI. Verify the final page can launch WhereFrom and a silent install does not launch it. Check that uninstall removes the shortcuts created by setup.
 - Open WhereFrom on a fresh account. It opens on 查文件, with no 下载记录 tab and no setup prompt. Browser setup instructions are available under 设置.
