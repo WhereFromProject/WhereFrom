@@ -27,11 +27,69 @@ $legacyShortcut = Join-Path $install 'WhereFrom (Desktop App).lnk'
 $startShortcut = Join-Path $install 'TestShortcuts\Start Menu\WhereFrom.lnk'
 $desktopShortcut = Join-Path $install 'TestShortcuts\Desktop\WhereFrom.lnk'
 $shell = New-Object -ComObject WScript.Shell
+# Use the Unicode Shell Link interface. WScript.Shell can return an ANSI/short-path
+# representation on headless Windows runners even for an otherwise valid .lnk.
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.ComTypes;
+using System.Text;
+
+public static class WhereFromTestShortcut
+{
+    [ComImport, Guid("000214F9-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface ShellLinkW
+    {
+        void GetPath([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder path, int size, IntPtr findData, uint flags);
+        void GetIDList(out IntPtr idList);
+        void SetIDList(IntPtr idList);
+        void GetDescription([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder value, int size);
+        void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string value);
+        void GetWorkingDirectory([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder directory, int size);
+        void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string directory);
+        void GetArguments([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder arguments, int size);
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern uint GetLongPathName(string path, StringBuilder longPath, uint capacity);
+
+    public static string NormalizePath(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return string.Empty;
+        string full = System.IO.Path.GetFullPath(path);
+        var buffer = new StringBuilder(32768);
+        uint count = GetLongPathName(full, buffer, (uint)buffer.Capacity);
+        return (count > 0 && count < buffer.Capacity ? buffer.ToString() : full).TrimEnd('\\');
+    }
+
+    public static string[] Read(string path)
+    {
+        Type type = Type.GetTypeFromCLSID(new Guid("00021401-0000-0000-C000-000000000046"), true);
+        object instance = Activator.CreateInstance(type);
+        try
+        {
+            ((IPersistFile)instance).Load(path, 0);
+            var link = (ShellLinkW)instance;
+            var target = new StringBuilder(32768);
+            var directory = new StringBuilder(32768);
+            var arguments = new StringBuilder(32768);
+            link.GetPath(target, target.Capacity, IntPtr.Zero, 4);
+            link.GetWorkingDirectory(directory, directory.Capacity);
+            link.GetArguments(arguments, arguments.Capacity);
+            return new[] { target.ToString(), directory.ToString(), arguments.ToString() };
+        }
+        finally { Marshal.FinalReleaseComObject(instance); }
+    }
+}
+"@
 function Assert-GuiShortcut([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw "Missing shortcut: $Path" }
-    $link = $shell.CreateShortcut($Path)
-    if ($link.TargetPath -ine $gui -or $link.WorkingDirectory -ine (Split-Path -Parent $gui) -or $link.Arguments) {
-        throw "Shortcut does not open the installed desktop app: $Path"
+    $target, $workingDirectory, $arguments = [WhereFromTestShortcut]::Read($Path)
+    $expectedDirectory = Split-Path -Parent $gui
+    if ([WhereFromTestShortcut]::NormalizePath($target) -ine [WhereFromTestShortcut]::NormalizePath($gui) -or
+        [WhereFromTestShortcut]::NormalizePath($workingDirectory) -ine [WhereFromTestShortcut]::NormalizePath($expectedDirectory) -or
+        $arguments) {
+        throw "Invalid shortcut [$Path]: target [$target], working directory [$workingDirectory], arguments [$arguments]; expected [$gui] in [$expectedDirectory] with no arguments."
     }
 }
 function Run-Setup {
