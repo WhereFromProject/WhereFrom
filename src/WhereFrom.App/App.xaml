@@ -289,6 +289,18 @@
             </Setter>
         </Style>
 
+        <Style x:Key="ColumnGripper" TargetType="Thumb">
+            <Setter Property="Width" Value="8"/>
+            <Setter Property="Cursor" Value="SizeWE"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border Background="Transparent"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="TableHeading" TargetType="DataGridColumnHeader">
             <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
             <Setter Property="FontSize" Value="12"/>
@@ -296,10 +308,14 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="DataGridColumnHeader">
-                        <Border Background="{StaticResource HoverBrush}" BorderBrush="{StaticResource BorderBrush}"
-                                BorderThickness="0,0,0,1" MinHeight="39" Padding="14,7">
-                            <ContentPresenter VerticalAlignment="Center"/>
-                        </Border>
+                        <Grid>
+                            <Border Background="{StaticResource HoverBrush}" BorderBrush="{StaticResource BorderBrush}"
+                                    BorderThickness="0,0,0,1" MinHeight="39" Padding="14,5,7,5">
+                                <ContentPresenter VerticalAlignment="Center"/>
+                            </Border>
+                            <Thumb x:Name="PART_LeftHeaderGripper" Style="{StaticResource ColumnGripper}" HorizontalAlignment="Left"/>
+                            <Thumb x:Name="PART_RightHeaderGripper" Style="{StaticResource ColumnGripper}" HorizontalAlignment="Right"/>
+                        </Grid>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -317,12 +333,8 @@
                                     BorderThickness="0,0,0,1" MinHeight="39" Padding="14,7">
                                 <ContentPresenter VerticalAlignment="Center"/>
                             </Border>
-                            <Thumb x:Name="PART_HeaderGripper" Width="10" HorizontalAlignment="Right" Cursor="SizeWE">
-                                <Thumb.Template>
-                                    <ControlTemplate TargetType="Thumb"><Border Background="Transparent"/></ControlTemplate>
-                                </Thumb.Template>
-                            </Thumb>
-                        </Grid>
+                            <Thumb x:Name="PART_HeaderGripper" Style="{StaticResource ColumnGripper}" HorizontalAlignment="Right"/>
+                    </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="Role" Value="Padding">
                                 <Setter TargetName="PART_HeaderGripper" Property="Visibility" Value="Collapsed"/>

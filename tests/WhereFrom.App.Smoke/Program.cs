@@ -105,6 +105,10 @@ internal static class DropSmoke
             }
 
             grid.SelectedIndex = 5;
+            grid.UpdateLayout();
+            Console.WriteLine($"Batch width {grid.ActualWidth:0}; column widths: {string.Join(", ", grid.Columns.Select(c => c.ActualWidth.ToString("0")))}.");
+            if (grid.Columns.Sum(c => c.ActualWidth) < grid.ActualWidth - 32)
+                throw new InvalidOperationException("The batch columns leave unused space while truncating content.");
             Capture(window, "02-batch");
             if (grid.ColumnHeaderStyle is null || grid.GridLinesVisibility != DataGridGridLinesVisibility.Horizontal)
                 throw new InvalidOperationException("The batch table is missing the flat table style.");

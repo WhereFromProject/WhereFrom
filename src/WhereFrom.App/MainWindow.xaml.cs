@@ -323,6 +323,20 @@ public partial class MainWindow : Window
 
     private void ViewBatchDetails_Click(object sender, RoutedEventArgs e) => OpenSelectedBatchRow();
 
+    private void BatchResults_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (!e.WidthChanged || sender is not DataGrid { Columns.Count: 3 } table)
+            return;
+
+        // Fit the three visible columns to the table, leaving room for the vertical scrollbar.
+        var available = Math.Floor(e.NewSize.Width - SystemParameters.VerticalScrollBarWidth - 2);
+        var minimum = table.Columns.Sum(column => column.MinWidth);
+        var extra = Math.Max(0, available - minimum);
+        double[] shares = [0.40, 0.30, 0.30];
+        for (var i = 0; i < shares.Length; i++)
+            table.Columns[i].Width = new DataGridLength(table.Columns[i].MinWidth + Math.Floor(extra * shares[i]));
+    }
+
     private void BatchResults_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
         if (e.OriginalSource is DependencyObject origin

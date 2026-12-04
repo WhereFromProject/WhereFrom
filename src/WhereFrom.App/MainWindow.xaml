@@ -183,12 +183,12 @@
                         <DataGrid x:Name="BatchResults" AutomationProperties.AutomationId="BatchResults"
                                   AutomationProperties.Name="{StaticResource BatchTitle}"
                                   AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
-                                  CanUserReorderColumns="False" CanUserResizeColumns="False" CanUserSortColumns="False" IsReadOnly="True"
+                                  CanUserReorderColumns="False" CanUserSortColumns="False" IsReadOnly="True"
                                   SelectionMode="Single" SelectionUnit="FullRow" HeadersVisibility="Column"
                                   EnableRowVirtualization="True" VirtualizingPanel.VirtualizationMode="Recycling"
                                   MouseDoubleClick="BatchResults_MouseDoubleClick" PreviewKeyDown="BatchResults_PreviewKeyDown"
                                   Background="{StaticResource SurfaceBrush}" BorderThickness="0" GridLinesVisibility="Horizontal"
-                                  HorizontalGridLinesBrush="{StaticResource TableLineBrush}" ColumnHeaderHeight="39"
+                                  HorizontalGridLinesBrush="{StaticResource TableLineBrush}" ColumnHeaderHeight="39" SizeChanged="BatchResults_SizeChanged"
                                   ColumnHeaderStyle="{StaticResource TableHeading}">
                             <DataGrid.RowStyle>
                                 <Style TargetType="DataGridRow">
@@ -227,9 +227,9 @@
                                 </Style>
                             </DataGrid.CellStyle>
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="{StaticResource FileName}" Binding="{Binding FileName}" ElementStyle="{StaticResource TableText}" Width="1.24*" MinWidth="105"/>
-                                <DataGridTextColumn Header="{StaticResource BatchDomain}" Binding="{Binding Domain}" ElementStyle="{StaticResource TableText}" Width="1*" MinWidth="105"/>
-                                <DataGridTemplateColumn Header="{StaticResource BatchColumnStatus}" Width="1.13*" MinWidth="145">
+                                <DataGridTextColumn Header="{StaticResource FileName}" Binding="{Binding FileName}" ElementStyle="{StaticResource TableText}" MinWidth="105"/>
+                                <DataGridTextColumn Header="{StaticResource BatchDomain}" Binding="{Binding Domain}" ElementStyle="{StaticResource TableText}" MinWidth="105"/>
+                                <DataGridTemplateColumn Header="{StaticResource BatchColumnStatus}" MinWidth="145">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <Border HorizontalAlignment="Left" Margin="13,4,7,4" Padding="9,3" CornerRadius="9"
