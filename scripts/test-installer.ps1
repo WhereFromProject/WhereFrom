@@ -1,5 +1,9 @@
 param([Parameter(Mandatory = $true)][string]$Compiler)
 $ErrorActionPreference = 'Stop'
+trap {
+    Write-Host $_.ScriptStackTrace
+    throw
+}
 $repo = Split-Path -Parent $PSScriptRoot
 $work = Join-Path $repo ('artifacts/installer-test-' + [guid]::NewGuid().ToString('N'))
 Expand-Archive -LiteralPath (Join-Path $repo 'artifacts/WhereFrom-0.5.0-win-x64.zip') -DestinationPath $work
@@ -26,9 +30,7 @@ $legacyCli = Join-Path $install 'wherefrom.exe'
 $legacyShortcut = Join-Path $install 'WhereFrom (Desktop App).lnk'
 $startShortcut = Join-Path $install 'TestShortcuts\Start Menu\WhereFrom.lnk'
 $desktopShortcut = Join-Path $install 'TestShortcuts\Desktop\WhereFrom.lnk'
-$shell = New-Object -ComObject WScript.Shell
-# Use the Unicode Shell Link interface. WScript.Shell can return an ANSI/short-path
-# representation on headless Windows runners even for an otherwise valid .lnk.
+# Read and create test fixtures using the Unicode Shell Link interface.
 Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
@@ -48,6 +50,16 @@ public static class WhereFromTestShortcut
         void GetWorkingDirectory([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder directory, int size);
         void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string directory);
         void GetArguments([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder arguments, int size);
+        void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string arguments);
+        void GetHotkey(out short hotkey);
+        void SetHotkey(short hotkey);
+        void GetShowCmd(out int showCommand);
+        void SetShowCmd(int showCommand);
+        void GetIconLocation([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder path, int size, out int index);
+        void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string path, int index);
+        void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string path, uint reserved);
+        void Resolve(IntPtr hwnd, uint flags);
+        void SetPath([MarshalAs(UnmanagedType.LPWStr)] string path);
     }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
@@ -60,6 +72,20 @@ public static class WhereFromTestShortcut
         var buffer = new StringBuilder(32768);
         uint count = GetLongPathName(full, buffer, (uint)buffer.Capacity);
         return (count > 0 && count < buffer.Capacity ? buffer.ToString() : full).TrimEnd('\\');
+    }
+
+    public static void WriteFixture(string path, string target, string directory)
+    {
+        Type type = Type.GetTypeFromCLSID(new Guid("00021401-0000-0000-C000-000000000046"), true);
+        object instance = Activator.CreateInstance(type);
+        try
+        {
+            var link = (ShellLinkW)instance;
+            link.SetPath(target);
+            link.SetWorkingDirectory(directory);
+            ((IPersistFile)instance).Save(path, true);
+        }
+        finally { Marshal.FinalReleaseComObject(instance); }
     }
 
     public static string[] Read(string path)
@@ -179,10 +205,7 @@ try {
             if (-not $desktopSelected) {
                 # Model the previous layout under this already-registered test install (same version).
                 Copy-Item -LiteralPath $cli -Destination $legacyCli
-                $link = $shell.CreateShortcut($legacyShortcut)
-                $link.TargetPath = $legacyGui
-                $link.WorkingDirectory = Split-Path -Parent $legacyGui
-                $link.Save()
+                [WhereFromTestShortcut]::WriteFixture($legacyShortcut, $legacyGui, (Split-Path -Parent $legacyGui))
                 $state = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("$testRoot\State", $true)
                 $menu = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("$testRoot\Classes\*\shell\WhereFrom", $true)
                 $legacyCommand = $menu.OpenSubKey('command', $true)
