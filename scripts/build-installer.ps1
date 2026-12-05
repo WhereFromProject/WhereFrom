@@ -9,17 +9,16 @@ if (-not $Compiler) {
 if (-not (Test-Path -LiteralPath $Compiler)) { throw 'Install Inno Setup 6, or pass -Compiler with the path to ISCC.exe.' }
 $artifacts = Join-Path $repo 'artifacts'
 $stage = Join-Path $artifacts ('installer-' + [guid]::NewGuid().ToString('N'))
-Expand-Archive -LiteralPath (Join-Path $artifacts 'WhereFrom-0.5.0-win-x64.zip') -DestinationPath $stage
+Expand-Archive -LiteralPath (Join-Path $artifacts 'WhereFrom-0.6.0-win-x64.zip') -DestinationPath $stage
 $package = Join-Path $stage 'WhereFrom-win-x64'
-$extensionId = & (Join-Path $repo 'scripts/get-extension-id.ps1') -Manifest (Join-Path $package 'extension/manifest.json')
-$compilerArgs = @("/DPackageDir=$package", "/DOutputDir=$artifacts", "/DExtensionId=$extensionId")
+$compilerArgs = @("/DPackageDir=$package", "/DOutputDir=$artifacts")
 $localBrandIcon = Join-Path $artifacts 'branding/WhereFrom.ico'
 if (Test-Path -LiteralPath $localBrandIcon -PathType Leaf) {
     $compilerArgs += "/DLocalBrandIcon=$localBrandIcon"
 }
 & $Compiler @compilerArgs (Join-Path $repo 'installer/WhereFrom.iss')
 if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed.' }
-$lines = foreach ($name in @('WhereFrom-0.5.0-win-x64.zip', 'WhereFrom-0.5.0-win-x64-Setup.exe')) {
+$lines = foreach ($name in @('WhereFrom-0.6.0-win-x64.zip', 'WhereFrom-0.6.0-win-x64-Setup.exe')) {
     $hash = (Get-FileHash -LiteralPath (Join-Path $artifacts $name) -Algorithm SHA256).Hash.ToLowerInvariant()
     "$hash  $name"
 }

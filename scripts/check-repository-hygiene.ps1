@@ -25,7 +25,8 @@ if ($Package) {
     try {
         $entries = @($archive.Entries | ForEach-Object FullName)
         $forbiddenPackage = @($entries | Where-Object {
-            $_ -match '(^|/)(docs|bin|obj|TestResults|artifacts)/' -or
+            $_ -match '(^|/)(docs|bin|obj|TestResults|artifacts|extension|NativeHost)(/|$)' -or
+            $_ -match '(^|/)(BROWSER-SETUP\.txt|(?:un)?register-native-host\.ps1|WhereFrom\.NativeHost\.[^/]+|native-host-[^/]+)$' -or
             $_ -match '(^|/)(ENGINEERING\.md|AGENTS\.md|\.env(?:\.|$))' -or
             $_ -match '(phase-|milestone-|gui-mvp-|installer-validation)' -or
             $_ -match '\.(db(?:-.+)?|sqlite(?:3)?(?:-.+)?|log|trx|pfx|p12|pem|key)$'
@@ -41,9 +42,7 @@ if ($Package) {
             'WhereFrom-win-x64/WhereFrom Desktop.exe',
             'WhereFrom-win-x64/CLI/wherefrom.exe',
             'WhereFrom-win-x64/GUI/WhereFrom.App.exe',
-            'WhereFrom-win-x64/NativeHost/WhereFrom.NativeHost.exe',
-            'WhereFrom-win-x64/extension/manifest.json',
-            'WhereFrom-win-x64/BROWSER-SETUP.txt',
+
             'WhereFrom-win-x64/LICENSE')) {
             if ($required -notin $entries) { throw "Package missing required file: $required" }
         }
