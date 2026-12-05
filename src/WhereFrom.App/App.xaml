@@ -18,11 +18,85 @@
             <GradientStop Color="#3659E8" Offset="0"/>
             <GradientStop Color="#66DFFF" Offset="1"/>
         </LinearGradientBrush>
-        <LinearGradientBrush x:Key="DropGradient" StartPoint="0,1" EndPoint="1,0">
-            <GradientStop Color="#FFFFFF" Offset="0"/>
-            <GradientStop Color="#EDF1FF" Offset="0.67"/>
-            <GradientStop Color="#E3F9FF" Offset="1"/>
-        </LinearGradientBrush>
+
+        <SolidColorBrush x:Key="CyanSoftBrush" Color="#E9FAFF"/>
+        <SolidColorBrush x:Key="CyanInkBrush" Color="#16516B"/>
+        <SolidColorBrush x:Key="DangerInkBrush" Color="#982C38"/>
+
+        <Style x:Key="PageHeading" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="30"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+
+        <Style x:Key="BatchCheckBoxStyle" TargetType="CheckBox">
+            <Setter Property="Width" Value="30"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Grid Background="Transparent">
+                            <Border x:Name="CheckFocus" Width="25" Height="25" CornerRadius="7"
+                                    BorderThickness="2" BorderBrush="Transparent"/>
+                            <Border x:Name="CheckFace" Width="17" Height="17" CornerRadius="4"
+                                    Background="{StaticResource SurfaceBrush}" BorderBrush="#64779C" BorderThickness="1"/>
+                            <Path x:Name="CheckMark" Visibility="Collapsed" Data="M 0,4 L 3,7 L 9,0"
+                                  Stroke="{StaticResource SurfaceBrush}" StrokeThickness="1.7"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="CheckFace" Property="BorderBrush" Value="{StaticResource AccentDarkBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="CheckFace" Property="Background" Value="{StaticResource AccentBrush}"/>
+                                <Setter TargetName="CheckFace" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                <Setter TargetName="CheckMark" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="CheckFocus" Property="BorderBrush" Value="{StaticResource AccentDarkBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="CheckFace" Property="Background" Value="{StaticResource PageBrush}"/>
+                                <Setter TargetName="CheckFace" Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SavedSourceItem" TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="SavedItemFace" Background="{StaticResource SurfaceBrush}" BorderThickness="1"
+                                BorderBrush="{StaticResource TableLineBrush}" CornerRadius="7" Padding="{TemplateBinding Padding}"
+                                Margin="0,0,0,4">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="SavedItemFace" Property="Background" Value="{StaticResource HoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="SavedItemFace" Property="Background" Value="{StaticResource AccentSoftBrush}"/>
+                                <Setter TargetName="SavedItemFace" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="SavedItemFace" Property="BorderBrush" Value="{StaticResource AccentDarkBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
         <Style x:Key="PanelCard" TargetType="Border">
             <Setter Property="Background" Value="{StaticResource SurfaceBrush}"/>
@@ -88,14 +162,14 @@
 
         <Style x:Key="NavItem" TargetType="TabItem">
             <Setter Property="Padding" Value="14,8"/>
-            <Setter Property="Margin" Value="0,0,5,0"/>
+            <Setter Property="Margin" Value="0,2,6,2"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabItem">
                         <Border x:Name="ItemSurface" Background="Transparent" BorderBrush="Transparent"
                                 BorderThickness="1" Padding="{TemplateBinding Padding}" CornerRadius="9">
                             <ContentPresenter x:Name="NavLabel" ContentSource="Header" RecognizesAccessKey="True"
-                                              TextElement.Foreground="{StaticResource MutedBrush}"/>
+                                              TextElement.Foreground="{StaticResource MutedBrush}" TextElement.FontWeight="SemiBold"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -104,7 +178,7 @@
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="ItemSurface" Property="Background" Value="{StaticResource AccentSoftBrush}"/>
                                 <Setter TargetName="NavLabel" Property="TextElement.Foreground" Value="{StaticResource AccentBrush}"/>
-                                <Setter TargetName="NavLabel" Property="TextElement.FontWeight" Value="SemiBold"/>
+                                <Setter TargetName="ItemSurface" Property="BorderBrush" Value="#A8B9F8"/>
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
                                 <Setter TargetName="ItemSurface" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>

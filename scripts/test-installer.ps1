@@ -6,10 +6,9 @@ trap {
 }
 $repo = Split-Path -Parent $PSScriptRoot
 $work = Join-Path $repo ('artifacts/installer-test-' + [guid]::NewGuid().ToString('N'))
-Expand-Archive -LiteralPath (Join-Path $repo 'artifacts/WhereFrom-0.5.0-win-x64.zip') -DestinationPath $work
+Expand-Archive -LiteralPath (Join-Path $repo 'artifacts/WhereFrom-0.6.0-win-x64.zip') -DestinationPath $work
 $package = Join-Path $work 'WhereFrom-win-x64'
-$extensionId = & (Join-Path $repo 'scripts/get-extension-id.ps1') -Manifest (Join-Path $package 'extension/manifest.json')
-& $Compiler "/DInstallerTest" "/DPackageDir=$package" "/DOutputDir=$work" "/DExtensionId=$extensionId" (Join-Path $repo 'installer/WhereFrom.iss')
+& $Compiler "/DInstallerTest" "/DPackageDir=$package" "/DOutputDir=$work" (Join-Path $repo 'installer/WhereFrom.iss')
 if ($LASTEXITCODE -ne 0) { throw 'Test installer compilation failed.' }
 $setup = Join-Path $work 'WhereFrom-InstallerTest.exe'
 $install = Join-Path $work ('Installed ' + [char]0x4e2d + [char]0x6587)
@@ -132,19 +131,7 @@ function Run-Setup {
     } elseif (Test-Path -LiteralPath $desktopShortcut) {
         throw 'Desktop shortcut was created without opting in.'
     }
-    foreach ($browser in @('Chrome', 'Edge')) {
-        $lower = $browser.ToLowerInvariant()
-        $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("$testRoot\${browser}NativeMessagingHosts\org.wherefrom.provenance")
-        try {
-            $manifestPath = Join-Path $install "NativeHost\native-host-$lower.json"
-            if ($null -eq $key -or $key.GetValue('') -cne $manifestPath) { throw "$browser Native Host registration is wrong." }
-            $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-            if ($manifest.path -cne (Join-Path $install 'NativeHost\WhereFrom.NativeHost.exe') -or
-                $manifest.allowed_origins[0] -cne "chrome-extension://$extensionId/") {
-                throw "$browser Native Host manifest is wrong."
-            }
-        } finally { if ($null -ne $key) { $key.Dispose() } }
-    }
+
     $menu = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("$testRoot\Classes\*\shell\WhereFrom")
     $menuCommand = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("$testRoot\Classes\*\shell\WhereFrom\command")
     try {
@@ -160,8 +147,7 @@ function Run-Setup {
         if ($null -ne $menu) { $menu.Dispose() }
         if ($null -ne $menuCommand) { $menuCommand.Dispose() }
     }
-    foreach ($relative in @('WhereFrom Desktop.exe', 'GUI\WhereFrom.App.exe', 'CLI\wherefrom.exe', 'NativeHost\native-host-allowlist.json',
-        'extension\manifest.json', 'BROWSER-SETUP.txt')) {
+    foreach ($relative in @('WhereFrom Desktop.exe', 'GUI\WhereFrom.App.exe', 'CLI\wherefrom.exe')) {
         if (-not (Test-Path -LiteralPath (Join-Path $install $relative))) { throw "Missing installed $relative" }
     }
 }
@@ -173,15 +159,48 @@ function Run-Uninstall {
     }
     $menu = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("$testRoot\Classes\*\shell\WhereFrom")
     if ($null -ne $menu) { $menu.Dispose(); throw 'Explorer file-menu registration remained after uninstall.' }
-    $edge = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("$testRoot\EdgeNativeMessagingHosts\org.wherefrom.provenance")
-    if ($null -ne $edge) { $edge.Dispose(); throw 'Edge Native Host registration remained after uninstall.' }
-    $chrome = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("$testRoot\ChromeNativeMessagingHosts\org.wherefrom.provenance")
-    if ($null -ne $chrome) {
-        try {
-            if ($chrome.GetValue('') -cne 'C:\PreviouslyRegistered\host.json') {
-                throw 'Chrome Native Host registration was not restored.'
-            }
-        } finally { $chrome.Dispose() }
+
+}
+
+function BrowserFixtureKey([string]$Browser) {
+    return "$testRoot\${Browser}NativeMessagingHosts\org.wherefrom.provenance"
+}
+function Assert-BrowserFixture([string]$Browser, [AllowNull()][object]$Expected) {
+    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey((BrowserFixtureKey $Browser))
+    try {
+        $actual = if ($key) { $key.GetValue('', $null) } else { $null }
+        if ($actual -cne $Expected) { throw "$Browser Native Host registration changed unexpectedly." }
+    } finally { if ($key) { $key.Dispose() } }
+}
+function Add-LegacyBrowserFixture([bool]$ModifyEdge) {
+    $folder = Join-Path $install 'NativeHost'
+    New-Item -ItemType Directory -Path $folder -Force | Out-Null
+    $hostExe = (Join-Path $folder 'WhereFrom.NativeHost.exe').Replace('\', '\\')
+    $generated = '{"name":"org.wherefrom.provenance","description":"WhereFrom browser download provenance","path":"' +
+        $hostExe + '","type":"stdio","allowed_origins":["chrome-extension://ggdgeholjgmlijgfpnmdggbofkofjhlp/"]}'
+    foreach ($browser in @('Chrome', 'Edge')) {
+        $path = Join-Path $folder ('native-host-' + $browser.ToLowerInvariant() + '.json')
+        $text = if ($browser -eq 'Edge' -and $ModifyEdge) { 'User-edited manifest' } else { $generated }
+        [IO.File]::WriteAllText($path, $text, [Text.UTF8Encoding]::new($false))
+        $registry = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey((BrowserFixtureKey $browser))
+        try { $registry.SetValue('', $path) } finally { $registry.Dispose() }
+    }
+    $state = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("$testRoot\State", $true)
+    try { $state.SetValue('PreviouschromeHost', 'C:\PreviouslyRegistered\host.json') }
+    finally { $state.Dispose() }
+}
+function Assert-RetiredBrowserFixture([bool]$ModifyEdge) {
+    $folder = Join-Path $install 'NativeHost'
+    $chromeManifest = Join-Path $folder 'native-host-chrome.json'
+    $edgeManifest = Join-Path $folder 'native-host-edge.json'
+    Assert-BrowserFixture 'Chrome' 'C:\PreviouslyRegistered\host.json'
+    if (Test-Path -LiteralPath $chromeManifest) { throw 'Unmodified installer-owned Chrome manifest remained.' }
+    if ($ModifyEdge) {
+        Assert-BrowserFixture 'Edge' $edgeManifest
+        if ([IO.File]::ReadAllText($edgeManifest) -cne 'User-edited manifest') { throw 'User-edited manifest did not survive.' }
+    } else {
+        Assert-BrowserFixture 'Edge' $null
+        if (Test-Path -LiteralPath $edgeManifest) { throw 'Unmodified installer-owned Edge manifest remained.' }
     }
 }
 try {
@@ -196,6 +215,11 @@ try {
             $desktopSelected = $kind -eq [Microsoft.Win32.RegistryValueKind]::ExpandString
             $initialLanguage = if ($desktopSelected) { 'zhcn' } else { '' }
             Run-Setup -DesktopIcon:$desktopSelected -Language $initialLanguage
+            Assert-BrowserFixture 'Chrome' 'C:\PreviouslyRegistered\host.json'
+            Assert-BrowserFixture 'Edge' $null
+            foreach ($relative in @('NativeHost', 'extension', 'BROWSER-SETUP.txt', 'register-native-host.ps1', 'unregister-native-host.ps1')) {
+                if (Test-Path -LiteralPath (Join-Path $install $relative)) { throw "Obsolete component installed: $relative" }
+            }
             $sample = Join-Path $work '右键 样本.txt'
             [IO.File]::WriteAllText($sample, 'Explorer argument smoke test')
             & (Join-Path $repo 'scripts/smoke-test-gui.ps1') -Executable $legacyGui -FilePath $sample
@@ -220,7 +244,9 @@ try {
                 $key.SetValue('Path', ($original + ';' + $install + ';C:\AfterOldRoot'), $kind)
                 $expected += ';C:\AfterOldRoot'
             }
+            Add-LegacyBrowserFixture -ModifyEdge:$desktopSelected
             Run-Setup -UsePreviousDirectory -DesktopIcon:$desktopSelected -Language $reinstallLanguage
+            Assert-RetiredBrowserFixture -ModifyEdge:$desktopSelected
             if ($key.GetValue('Path', '', $rawOption) -cne $expected) { throw 'Reinstall changed PATH order or duplicated entries.' }
             if (Test-Path -LiteralPath $legacyCli) {
                 throw 'Installer-owned obsolete root CLI remained after the migration.'
@@ -254,17 +280,20 @@ try {
             try {
                 $version = $child.StandardOutput.ReadToEnd().Trim()
                 $child.WaitForExit()
-                if ($child.ExitCode -ne 0 -or $version -ne 'WhereFrom 0.5.0') { throw 'Bare command resolution from another directory failed.' }
+                if ($child.ExitCode -ne 0 -or $version -ne 'WhereFrom 0.6.0') { throw 'Bare command resolution from another directory failed.' }
             } finally { $child.Dispose() }
             [IO.File]::WriteAllText((Join-Path $install 'keep-user-file.txt'), 'preserve me')
             $key.SetValue('Path', $expected + ';C:\LaterAddition', $kind)
             Run-Uninstall
-            $oldHost = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey(
-                "$testRoot\ChromeNativeMessagingHosts\org.wherefrom.provenance", $true)
-            $oldHost.DeleteValue('')
-            $oldHost.Dispose()
-            [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKey(
-                "$testRoot\ChromeNativeMessagingHosts\org.wherefrom.provenance")
+            Assert-RetiredBrowserFixture -ModifyEdge:$desktopSelected
+            if ($desktopSelected) {
+                # Remove only the verified test fixture before the next case.
+                [IO.File]::Delete((Join-Path $install 'NativeHost\native-host-edge.json'))
+                [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKey((BrowserFixtureKey 'Edge'))
+            }
+            [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKey((BrowserFixtureKey 'Chrome'))
+            # Remove only the now-empty directory created for our fixture.
+            [IO.Directory]::Delete((Join-Path $install 'NativeHost'), $false)
             $expectedRestored = $original
             $legacyShortcutHash = $null
             if (-not $desktopSelected) { $expectedRestored += ';C:\AfterOldRoot' }

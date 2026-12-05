@@ -22,10 +22,10 @@ if ([Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($testRoot)) {
     throw 'Test registry key already exists; refusing to overwrite it.'
 }
 New-Item -ItemType Directory -Path $legacyPackage, $legacyOutput, $newOutput | Out-Null
-Expand-Archive -LiteralPath (Join-Path $repo 'artifacts/WhereFrom-0.5.0-win-x64.zip') -DestinationPath $source
+Expand-Archive -LiteralPath (Join-Path $repo 'artifacts/WhereFrom-0.6.0-win-x64.zip') -DestinationPath $source
 $currentPackage = Join-Path $source 'WhereFrom-win-x64'
 Get-ChildItem -LiteralPath $currentPackage -File |
-    Where-Object { $_.Name -notin @('BROWSER-SETUP.txt', 'register-native-host.ps1', 'unregister-native-host.ps1') } |
+
     Where-Object { $_.Name -ne 'WhereFrom Desktop.exe' } |
     Copy-Item -Destination $legacyPackage
 Copy-Item -LiteralPath (Join-Path $currentPackage 'CLI\wherefrom.exe') -Destination $legacyPackage
@@ -42,9 +42,8 @@ if ($LegacyInstallerScript) {
 }
 & $Compiler '/DInstallerTest' "/DPackageDir=$legacyPackage" "/DOutputDir=$legacyOutput" $legacyPath | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Legacy installer compilation failed.' }
-$extensionId = & (Join-Path $repo 'scripts/get-extension-id.ps1') -Manifest (Join-Path $currentPackage 'extension/manifest.json')
-& $Compiler '/DInstallerTest' "/DPackageDir=$currentPackage" "/DOutputDir=$newOutput" "/DExtensionId=$extensionId" (Join-Path $repo 'installer/WhereFrom.iss') | Out-Null
-if ($LASTEXITCODE -ne 0) { throw 'v0.5.0 installer compilation failed.' }
+& $Compiler '/DInstallerTest' "/DPackageDir=$currentPackage" "/DOutputDir=$newOutput" (Join-Path $repo 'installer/WhereFrom.iss') | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'v0.6.0 installer compilation failed.' }
 
 function Run-Setup([string]$Path, [bool]$First) {
     $arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')
@@ -70,8 +69,7 @@ try {
         }
     } finally { if ($null -ne $uninstall) { $uninstall.Dispose() } }
     if (Test-Path -LiteralPath (Join-Path $install 'wherefrom.exe')) { throw 'Legacy root CLI was not removed during upgrade.' }
-    foreach ($relative in @('WhereFrom Desktop.exe', 'GUI\WhereFrom.App.exe', 'CLI\wherefrom.exe', 'NativeHost\WhereFrom.NativeHost.exe',
-        'NativeHost\native-host-allowlist.json', 'extension\manifest.json')) {
+    foreach ($relative in @('WhereFrom Desktop.exe', 'GUI\WhereFrom.App.exe', 'CLI\wherefrom.exe')) {
         if (-not (Test-Path -LiteralPath (Join-Path $install $relative))) { throw "Upgrade missing $relative" }
     }
     $menuCommand = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("$testRoot\Classes\*\shell\WhereFrom\command")
@@ -87,7 +85,7 @@ try {
     } finally { $envKey.Dispose() }
     & (Join-Path $install 'CLI\wherefrom.exe') --version
     if ($LASTEXITCODE -ne 0) { throw 'CLI failed after upgrade.' }
-    Write-Output 'PASS: v0.1.1 CLI-only install upgraded in place with GUI, Native Host, and extension.'
+    Write-Output 'PASS: v0.1.1 CLI-only install upgraded in place with the GUI and nested CLI.'
 }
 finally {
     $uninstaller = Join-Path $install 'unins000.exe'

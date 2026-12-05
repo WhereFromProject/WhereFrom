@@ -4,8 +4,7 @@ Start with the [English README](../README.md) or [中文说明](../README.zh-CN.
 
 | Document | Purpose |
 | --- | --- |
-| [Engineering design](../ENGINEERING.md) | Implemented architecture, evidence rules, and maintenance boundaries |
-| [Browser setup](browser-setup.txt) | Load the Chrome/Edge extension and connect the Native Host |
+| [Engineering design](../ENGINEERING.md) | Current architecture, evidence rules, and the local source saving |
 | [Release validation](release-validation.md) | Repeatable checks for the ZIP, installer, and clean Windows environment |
 
-v0.4.0 prioritizes single-file lookup in the redesigned desktop app. Searchable history remains available when local browser records exist. Stage journals, personal test files, and browser profiles are kept outside the delivery tree. The [Windows workflow](../.github/workflows/windows.yml) defines automated checks for pull requests and pushes.
+The desktop app and CLI work without installing a browser extension. Searchable history remains available for records saved by older WhereFrom versions. Manual source saving and content matching use a separate local store and do not read browser profiles. Stage journals, personal test files, and browser profiles are kept outside the delivery tree. The [Windows workflow](../.github/workflows/windows.yml) defines automated checks for pull requests and pushes.

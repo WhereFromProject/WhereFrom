@@ -38,7 +38,7 @@
         <DataTemplate x:Key="EvidenceFields">
             <StackPanel Margin="0,0,0,9">
                 <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                <TextBlock Text="{Binding Summary}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding Summary}" Margin="0,3,0,0" TextWrapping="Wrap" FontWeight="SemiBold"/>
                 <Expander Header="{Binding DetailsLabel}" Margin="0,5,0,0"
                           Visibility="{Binding HasDetails, Converter={StaticResource VisibleIf}}">
                     <StackPanel Margin="0,4,0,0">
@@ -110,10 +110,12 @@
                                 <TextBlock Text="WhereFrom" FontSize="18" FontWeight="SemiBold"
                                            VerticalAlignment="Center" Margin="9,0,0,0"/>
                             </StackPanel>
-                            <TabPanel IsItemsHost="True" KeyboardNavigation.TabIndex="0" VerticalAlignment="Center"/>
+                            <WrapPanel x:Name="NavigationHeaderItems" IsItemsHost="True" KeyboardNavigation.TabIndex="0" VerticalAlignment="Center"/>
                         </DockPanel>
                     </Border>
-                    <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"/>
+                    <Grid ClipToBounds="True">
+                        <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"/>
+                    </Grid>
                 </DockPanel>
             </ControlTemplate>
         </TabControl.Template>
@@ -125,27 +127,36 @@
                 </Grid.RowDefinitions>
                 <ScrollViewer x:Name="DropPanel" VerticalScrollBarVisibility="Auto">
                     <StackPanel MaxWidth="720">
-                        <TextBlock Text="{StaticResource WhereFromTitle}" FontSize="30" FontWeight="SemiBold" Foreground="{StaticResource InkBrush}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{StaticResource WhereFromTitle}" Style="{StaticResource PageHeading}" FontSize="32"/>
                         <TextBlock Text="{StaticResource WhereFromIntro}" Foreground="{StaticResource MutedBrush}"
                                    TextWrapping="Wrap" Margin="0,5,0,16"/>
-                        <Border CornerRadius="20" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
-                                Padding="20,24" Background="{StaticResource DropGradient}">
-                            <StackPanel HorizontalAlignment="Center">
-                                <Border Width="54" Height="54" CornerRadius="15" HorizontalAlignment="Center"
-                                        Background="{StaticResource AccentSoftBrush}">
-                                    <Path Data="M5,2 H15 L21,8 V24 H5 Z M15,2 V8 H21 M8,15 H17 M8,19 H14"
-                                          Width="22" Height="25" Stretch="Uniform" Stroke="{StaticResource AccentDarkBrush}"
-                                          StrokeThickness="1.8" StrokeLineJoin="Round" StrokeStartLineCap="Round"
-                                          StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
-                                <TextBlock Text="{StaticResource BatchDrop}" FontSize="21" FontWeight="SemiBold"
-                                           TextAlignment="Center" TextWrapping="Wrap" Margin="0,12,0,0"/>
-                                <Button x:Name="SelectFileButton" AutomationProperties.AutomationId="SelectFileButton" Content="{StaticResource BatchChoose}" Click="SelectFileButton_Click"
-                                        Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center" Margin="0,12,0,0"/>
-                            </StackPanel>
+                        <Grid>
+                            <Border x:Name="DropTargetCard" Style="{StaticResource PanelCard}" CornerRadius="18" Padding="20,27">
+                                <StackPanel HorizontalAlignment="Center">
+                                    <Border Width="52" Height="52" CornerRadius="14" HorizontalAlignment="Center"
+                                            Background="{StaticResource CyanSoftBrush}">
+                                        <Path Data="M5,2 H15 L21,8 V24 H5 Z M15,2 V8 H21 M8,15 H17 M8,19 H14"
+                                              Width="22" Height="25" Stretch="Uniform" Stroke="{StaticResource AccentDarkBrush}"
+                                              StrokeThickness="1.8" StrokeLineJoin="Round" StrokeStartLineCap="Round"
+                                              StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock Text="{StaticResource BatchDrop}" FontSize="21" FontWeight="SemiBold"
+                                               TextAlignment="Center" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                                    <Button x:Name="SelectFileButton" AutomationProperties.AutomationId="SelectFileButton" Content="{StaticResource BatchChoose}" Click="SelectFileButton_Click"
+                                            Style="{StaticResource PrimaryButton}" HorizontalAlignment="Center" Margin="0,12,0,0"/>
+                                </StackPanel>
+                            </Border>
+                            <Rectangle RadiusX="12" RadiusY="12" Margin="7" Stroke="#B0C3EB" StrokeThickness="1"
+                                       StrokeDashArray="4,3" IsHitTestVisible="False"/>
+                            <Border x:Name="DropTargetHighlight" CornerRadius="18" BorderThickness="2"
+                                    BorderBrush="{StaticResource AccentBrush}" Background="Transparent"
+                                    Opacity="0" IsHitTestVisible="False"/>
+                        </Grid>
+                        <Border HorizontalAlignment="Left" Padding="9,5" Margin="0,10,0,0" CornerRadius="7"
+                                Background="{StaticResource CyanSoftBrush}">
+                            <TextBlock Text="{StaticResource ReadOnlyNotice}" FontSize="12" TextWrapping="Wrap"
+                                       Foreground="{StaticResource CyanInkBrush}"/>
                         </Border>
-                        <TextBlock Text="{StaticResource ReadOnlyNotice}" FontSize="12" TextWrapping="Wrap"
-                                   Foreground="{StaticResource MutedBrush}" Margin="2,12,0,0"/>
                     </StackPanel>
                 </ScrollViewer>
                 <Grid x:Name="BatchPanel" Visibility="Collapsed">
@@ -153,16 +164,16 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
-                    <StackPanel Margin="0,0,0,16">
-                        <TextBlock Text="{StaticResource BatchTitle}" FontSize="30" FontWeight="SemiBold"/>
+                    <StackPanel x:Name="BatchHeader" Margin="0,0,0,10">
+                        <TextBlock Text="{StaticResource BatchTitle}" Style="{StaticResource PageHeading}"/>
                         <TextBlock x:Name="BatchStatus" AutomationProperties.AutomationId="BatchStatus"
                                    Foreground="{StaticResource AccentDarkBrush}" FontWeight="SemiBold"
                                    AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" Margin="0,5,0,0"/>
                         <TextBlock Text="{StaticResource BatchHelp}" Foreground="{StaticResource MutedBrush}"
                                    TextWrapping="Wrap" Margin="0,4,0,0"/>
-                        <WrapPanel Margin="0,13,0,0">
+                        <WrapPanel Margin="0,8,0,0">
                             <Button x:Name="ChangeBatchButton" Content="{StaticResource BatchChoose}"
-                                    Style="{StaticResource PrimaryButton}" Click="SelectFileButton_Click" Margin="0,0,8,0"/>
+                                    Click="SelectFileButton_Click" Margin="0,0,8,0"/>
                             <Button x:Name="ViewBatchDetailsButton" Content="{StaticResource BatchViewDetails}"
                                     AutomationProperties.AutomationId="ViewBatchDetailsButton"
                                     Click="ViewBatchDetails_Click">
@@ -178,6 +189,23 @@
                                 </Button.Style>
                             </Button>
                         </WrapPanel>
+                        <StackPanel x:Name="BatchSaveControls" Margin="0,8,0,0" Visibility="Collapsed">
+                            <Border Height="1" Background="{StaticResource BorderBrush}" Margin="0,0,0,5"/>
+                            <TextBlock Text="{StaticResource BatchSaveHelp}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="BatchSaveSelection" AutomationProperties.AutomationId="BatchSaveSelection"
+                                       Margin="0,3,0,0" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                            <WrapPanel Margin="0,5,0,0">
+                                <Button x:Name="BatchSelectAllButton" AutomationProperties.AutomationId="BatchSelectAllButton"
+                                        Style="{StaticResource QuietButton}" Padding="8,6" MinHeight="34" FontSize="13" Content="{StaticResource BatchSaveSelectAll}" Click="BatchSelectAll_Click" Margin="0,0,3,4"/>
+                                <Button x:Name="BatchClearSelectionButton" AutomationProperties.AutomationId="BatchClearSelectionButton"
+                                        Style="{StaticResource QuietButton}" Padding="8,6" MinHeight="34" FontSize="13" Content="{StaticResource BatchSaveClear}" Click="BatchClearSelection_Click" Margin="0,0,5,4"/>
+                                <Button x:Name="BatchSaveButton" AutomationProperties.AutomationId="BatchSaveButton"
+                                        Style="{StaticResource PrimaryButton}" Padding="11,6" MinHeight="34" FontSize="13" Content="{StaticResource BatchSaveSelected}" Click="BatchSave_Click" Margin="0,0,0,4"/>
+                            </WrapPanel>
+                            <TextBlock x:Name="BatchSaveStatus" AutomationProperties.AutomationId="BatchSaveStatus"
+                                       Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" Foreground="{StaticResource AccentDarkBrush}"
+                                       FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                        </StackPanel>
                     </StackPanel>
                     <Border Grid.Row="1" Style="{StaticResource PanelCard}" Padding="1" CornerRadius="13">
                         <DataGrid x:Name="BatchResults" AutomationProperties.AutomationId="BatchResults"
@@ -188,13 +216,13 @@
                                   EnableRowVirtualization="True" VirtualizingPanel.VirtualizationMode="Recycling"
                                   MouseDoubleClick="BatchResults_MouseDoubleClick" PreviewKeyDown="BatchResults_PreviewKeyDown"
                                   Background="{StaticResource SurfaceBrush}" BorderThickness="0" GridLinesVisibility="Horizontal"
-                                  HorizontalGridLinesBrush="{StaticResource TableLineBrush}" ColumnHeaderHeight="39" SizeChanged="BatchResults_SizeChanged"
+                                  HorizontalGridLinesBrush="{StaticResource TableLineBrush}" ColumnHeaderHeight="34" SizeChanged="BatchResults_SizeChanged"
                                   ColumnHeaderStyle="{StaticResource TableHeading}">
                             <DataGrid.RowStyle>
                                 <Style TargetType="DataGridRow">
                                     <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}"/>
                                     <Setter Property="ToolTip" Value="{Binding Path}"/>
-                                    <Setter Property="MinHeight" Value="43"/>
+                                    <Setter Property="MinHeight" Value="38"/>
                                     <Setter Property="Background" Value="{StaticResource SurfaceBrush}"/>
                                     <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
                                     <Setter Property="BorderThickness" Value="3,0,0,0"/>
@@ -227,6 +255,19 @@
                                 </Style>
                             </DataGrid.CellStyle>
                             <DataGrid.Columns>
+                                <DataGridTemplateColumn Header="{StaticResource BatchSaveColumn}" MinWidth="62" CanUserResize="False">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox Style="{StaticResource BatchCheckBoxStyle}" AutomationProperties.AutomationId="BatchSaveCheckBox"
+                                                      AutomationProperties.Name="{Binding SaveAccessibleName}"
+                                                      AutomationProperties.HelpText="{Binding SaveHint}"
+                                                      IsEnabled="{Binding CanSave}" IsChecked="{Binding IsChecked, Mode=TwoWay, UpdateSourceTrigger=Explicit}"
+                                                      Checked="BatchCheckChanged" Unchecked="BatchCheckChanged"
+                                                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                      ToolTip="{Binding SaveHint}" ToolTipService.ShowOnDisabled="True"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="{StaticResource FileName}" Binding="{Binding FileName}" ElementStyle="{StaticResource TableText}" MinWidth="105"/>
                                 <DataGridTextColumn Header="{StaticResource BatchDomain}" Binding="{Binding Domain}" ElementStyle="{StaticResource TableText}" MinWidth="105"/>
                                 <DataGridTemplateColumn Header="{StaticResource BatchColumnStatus}" MinWidth="145">
@@ -273,7 +314,7 @@
                         <Button x:Name="BackToBatchButton" Content="{StaticResource BatchBack}" Visibility="Collapsed"
                                 AutomationProperties.AutomationId="BackToBatchButton" Click="BackToBatch_Click"
                                 Style="{StaticResource QuietButton}" HorizontalAlignment="Left" Margin="0,0,0,10"/>
-                        <Border Style="{StaticResource PanelCard}">
+                        <Border x:Name="ResultCard" Style="{StaticResource PanelCard}">
                             <StackPanel>
                                 <DockPanel Margin="0,0,0,5">
                                     <Button x:Name="ChangeFileButton" DockPanel.Dock="Right" Content="{StaticResource BatchChoose}"
@@ -282,7 +323,7 @@
                                                FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 </DockPanel>
                                 <TextBlock x:Name="FileNameText" AutomationProperties.AutomationId="FileNameText" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                <Border Background="{StaticResource DropGradient}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="10"
+                                <Border Background="{StaticResource CyanSoftBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="10"
                                         Padding="12,9" Margin="0,12,0,5">
                                     <TextBlock x:Name="ResultStatus" AutomationProperties.AutomationId="ResultStatus" FontSize="16" FontWeight="SemiBold"
                                                TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
@@ -319,6 +360,20 @@
                                     </ItemsControl>
                                 </StackPanel>
                             </GroupBox>
+                            <GroupBox x:Name="SavedSourcesPanel" Header="{StaticResource SavedSourcesTitle}"
+                                      AutomationProperties.AutomationId="SavedSourcesPanel" Visibility="Collapsed" Style="{StaticResource Section}">
+                                <StackPanel>
+                                    <Button x:Name="SaveSourceButton" Content="{StaticResource SaveSource}" Click="SaveSource_Click"
+                                            HorizontalAlignment="Left" Margin="0,0,0,6" Visibility="Collapsed"
+                                            AutomationProperties.AutomationId="SaveSourceButton" ToolTip="{StaticResource SaveSourceHelp}"/>
+                                    <TextBlock x:Name="SavedSourcesStatus" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,0,0,6"
+                                               AutomationProperties.AutomationId="SavedSourcesStatus" AutomationProperties.LiveSetting="Polite"/>
+                                    <TextBlock x:Name="SavedSourcesCaution" Text="{StaticResource SavedSourceMatch}" Visibility="Collapsed"
+                                               TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                    <ItemsControl x:Name="SavedSourceEntries" ItemTemplate="{StaticResource EvidenceFields}"
+                                                  AutomationProperties.AutomationId="SavedSourceEntries"/>
+                                </StackPanel>
+                            </GroupBox>
                             <Expander x:Name="FilePathExpander" Header="{StaticResource CurrentPath}">
                                 <TextBox x:Name="FilePathText" Style="{StaticResource ReadOnlyField}"
                                          AutomationProperties.Name="{StaticResource CurrentPath}"/>
@@ -343,6 +398,80 @@
         <TabItem x:Name="HistoryTab" Header="{StaticResource HistoryTitle}" Visibility="Collapsed">
             <local:DownloadHistoryView x:Name="HistoryView"/>
         </TabItem>
+        <TabItem x:Name="SavedSourcesTab" Header="{StaticResource SavedSourcesTitle}"
+                 AutomationProperties.AutomationId="SavedSourcesTab">
+            <Grid Margin="24,22,24,18" IsVisibleChanged="SavedSourceManager_VisibilityChanged">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <StackPanel>
+                    <TextBlock Text="{StaticResource SavedSourcesTitle}" Style="{StaticResource PageHeading}" Margin="0,0,0,5"/>
+                    <TextBlock Text="{StaticResource ManageSourcesHelp}" Foreground="{StaticResource MutedBrush}"
+                               TextWrapping="Wrap" Margin="0,0,0,12"/>
+                    <DockPanel LastChildFill="True" Margin="0,0,0,7">
+                        <Button x:Name="SearchSavedSourcesButton" DockPanel.Dock="Right" Margin="8,0,0,0"
+                                Content="{StaticResource ManageSourcesSearch}" Click="SearchSavedSources_Click"/>
+                        <TextBox x:Name="SavedSourceSearch" Style="{StaticResource FieldStyle}" VerticalContentAlignment="Center" Padding="9,6"
+                                 AutomationProperties.AutomationId="SavedSourceSearch"
+                                 AutomationProperties.Name="{StaticResource ManageSourcesSearchName}"
+                                 ToolTip="{StaticResource ManageSourcesSearchName}" KeyDown="SavedSourceSearch_KeyDown"/>
+                    </DockPanel>
+                </StackPanel>
+                <TextBlock Grid.Row="1" x:Name="ManagerStatus" Margin="0,0,0,8" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
+                           AutomationProperties.AutomationId="SavedSourceManagerStatus" AutomationProperties.LiveSetting="Polite"/>
+                <ListBox Grid.Row="2" x:Name="SavedSourceList" AutomationProperties.AutomationId="SavedSourceList"
+                         Background="Transparent" BorderThickness="0" Padding="0" ItemContainerStyle="{StaticResource SavedSourceItem}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         SelectionChanged="SavedSourceList_SelectionChanged">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel>
+                                <TextBlock FontWeight="SemiBold" TextWrapping="Wrap">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="{Binding FileName}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding FileName}" Value="">
+                                                    <Setter Property="Text" Value="{StaticResource ManageSourcesUnknownName}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Text="{Binding Source.DownloadUrl}" TextTrimming="CharacterEllipsis"
+                                           Foreground="{StaticResource MutedBrush}"/>
+                                <TextBlock Text="{Binding Source.ReferrerUrl}" TextTrimming="CharacterEllipsis"
+                                           Foreground="{StaticResource MutedBrush}"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <StackPanel Grid.Row="3" Margin="0,10,0,0">
+                    <ScrollViewer MaxHeight="180" VerticalScrollBarVisibility="Auto">
+                        <ContentControl x:Name="ManagedSourceDetail" ContentTemplate="{StaticResource EvidenceFields}"/>
+                    </ScrollViewer>
+                    <WrapPanel>
+                        <Button x:Name="RemoveSavedSourceButton" IsEnabled="False" Style="{StaticResource QuietButton}" Foreground="{StaticResource DangerInkBrush}"
+                                Content="{StaticResource ManageSourcesRemove}" Click="RemoveSavedSource_Click"
+                                AutomationProperties.AutomationId="RemoveSavedSourceButton"/>
+                    </WrapPanel>
+                    <StackPanel x:Name="SavedSourceRemoveConfirmation" Margin="0,7,0,0" Visibility="Collapsed">
+                        <TextBlock Text="{StaticResource ManageSourcesConfirm}" TextWrapping="Wrap" Margin="0,0,0,5"/>
+                        <WrapPanel>
+                            <Button x:Name="ConfirmRemoveSavedSourceButton" Content="{StaticResource ManageSourcesRemove}" Foreground="{StaticResource DangerInkBrush}"
+                                    Click="ConfirmRemoveSavedSource_Click" AutomationProperties.AutomationId="ConfirmRemoveSavedSourceButton"
+                                    Margin="0,0,8,0"/>
+                            <Button x:Name="CancelRemoveSavedSourceButton" Content="{StaticResource ManageSourcesCancel}"
+                                    Click="CancelRemoveSavedSource_Click"/>
+                        </WrapPanel>
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </TabItem>
+
         <TabItem x:Name="SettingsTab" Header="{StaticResource SettingsTitle}">
             <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="24,22,24,18">
                 <StackPanel MaxWidth="720">
@@ -362,15 +491,27 @@
                                        AutomationProperties.LiveSetting="Polite" Visibility="Collapsed"/>
                         </StackPanel>
                     </Border>
+                    <Border Style="{StaticResource PanelCard}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="{StaticResource UpdateTitle}" FontSize="19" FontWeight="SemiBold"/>
+                            <TextBlock Text="{StaticResource UpdateHelp}" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,10" TextWrapping="Wrap"/>
+                            <WrapPanel>
+                                <Button x:Name="CheckForUpdatesButton" AutomationProperties.AutomationId="CheckForUpdatesButton"
+                                        Content="{StaticResource UpdateCheck}" Click="CheckForUpdates_Click" Margin="0,0,8,6"/>
+                                <Button x:Name="InstallUpdateButton" AutomationProperties.AutomationId="InstallUpdateButton"
+                                        Content="{StaticResource UpdateInstall}" Click="InstallUpdate_Click" Visibility="Collapsed" Margin="0,0,8,6"/>
+                                <Button x:Name="OpenReleasesButton" AutomationProperties.AutomationId="OpenReleasesButton"
+                                        Content="{StaticResource UpdateOpenReleases}" Click="OpenReleases_Click" Margin="0,0,8,6"/>
+                            </WrapPanel>
+                            <TextBlock x:Name="UpdateStatusText" AutomationProperties.AutomationId="UpdateStatusText"
+                                       AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </Border>
                     <Border Style="{StaticResource PanelCard}">
                         <StackPanel>
                             <TextBlock Text="{StaticResource BrowserOptional}" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap"/>
                             <TextBlock Margin="0,8,0,0" TextWrapping="Wrap"
                                        Text="{StaticResource BrowserHelp}" Foreground="{StaticResource MutedBrush}"/>
-                            <Button x:Name="BrowserGuideButton" Content="{StaticResource BrowserGuide}" Click="BrowserGuide_Click"
-                                    HorizontalAlignment="Left" Padding="12,5" Margin="0,12,0,0" Visibility="Collapsed"/>
-                            <TextBlock x:Name="BrowserGuideStatus" TextWrapping="Wrap" Margin="0,6,0,0"
-                                       AutomationProperties.LiveSetting="Polite"/>
                             <TextBlock x:Name="HistoryAvailabilityStatus" Margin="0,12,0,0" TextWrapping="Wrap"
                                        AutomationProperties.LiveSetting="Polite"/>
                             <WrapPanel Margin="0,8,0,0">

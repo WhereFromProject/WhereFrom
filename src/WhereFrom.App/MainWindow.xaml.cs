@@ -22,8 +22,6 @@ public partial class MainWindow : Window
 {
     private readonly DownloadStore store;
     private readonly UnifiedProvenanceQuery query;
-    private readonly string browserGuidePath = Path.GetFullPath(Path.Combine(
-        AppContext.BaseDirectory, "..", "BROWSER-SETUP.txt"));
     private bool isProcessing;
     private bool isCheckingHistory;
     private Lookup[]? batch;
@@ -36,14 +34,12 @@ public partial class MainWindow : Window
     internal MainWindow(DownloadStore store)
     {
         this.store = store;
+        savedSources = new(Path.Combine(Path.GetDirectoryName(store.DatabasePath)!, SavedSourceStore.FileName));
         query = new(new WindowsZoneProvider(), store);
         InitializeComponent();
+        ConfigureMotion();
         Language = System.Windows.Markup.XmlLanguage.GetLanguage(UiLanguage.Current);
         LanguagePicker.SelectedIndex = UiLanguage.Current == "zh-CN" ? 1 : 0;
-        if (File.Exists(browserGuidePath))
-            BrowserGuideButton.Visibility = Visibility.Visible;
-        else
-            BrowserGuideStatus.Text = T("GuideMissing");
         HistoryView.Configure(store, query);
         Loaded += async (_, _) => await RefreshHistoryAvailabilityAsync();
         Activated += async (_, _) => await RefreshHistoryAvailabilityAsync();
@@ -57,7 +53,7 @@ public partial class MainWindow : Window
             else
                 SelectFileButton.Focus();
         };
-        Closed += (_, _) => HistoryView.CancelSearch();
+        Closed += (_, _) => { HistoryView.CancelSearch(); ResetSavedSources(); };
     }
 
     private void LanguagePicker_SelectionChanged(object sender, RoutedEventArgs e)
@@ -104,6 +100,8 @@ public partial class MainWindow : Window
     {
         if (e.Source != Navigation || HistoryView is null)
             return;
+        if (e.RemovedItems.Count == 1)
+            AnimateSelectedTab(Math.Sign(Navigation.SelectedIndex - Navigation.Items.IndexOf(e.RemovedItems[0])));
         if (HistoryTab.IsSelected)
             HistoryView.Open();
         else
@@ -142,18 +140,6 @@ public partial class MainWindow : Window
             HistoryTab.IsSelected = true;
     }
 
-    private void BrowserGuide_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            Process.Start(new ProcessStartInfo(browserGuidePath) { UseShellExecute = true });
-        }
-        catch (Exception error) when (error is Win32Exception or InvalidOperationException)
-        {
-            BrowserGuideStatus.Text = T("GuideOpenFailed");
-        }
-    }
-
     private async void SelectFileButton_Click(object sender, RoutedEventArgs e)
     {
         if (isProcessing)
@@ -174,11 +160,13 @@ public partial class MainWindow : Window
     {
         e.Effects = !isProcessing && e.Data.GetDataPresent(DataFormats.FileDrop)
             ? DragDropEffects.Copy : DragDropEffects.None;
+        SetLandingDragFeedback(e.Effects == DragDropEffects.Copy && DropPanel.IsVisible);
         e.Handled = true;
     }
 
     private async void Window_PreviewDrop(object sender, DragEventArgs e)
     {
+        SetLandingDragFeedback(false);
         e.Handled = true;
         if (isProcessing)
             return;
@@ -211,7 +199,7 @@ public partial class MainWindow : Window
         else
         {
             ShowBatchPanel();
-            BatchResults.ItemsSource = null;
+            SetBatchRows([]);
             BatchStatus.Text = T("BatchChecking", paths.Length);
         }
 
@@ -248,6 +236,7 @@ public partial class MainWindow : Window
 
     private void PrepareDetail(string path)
     {
+        ResetSavedSources();
         DropPanel.Visibility = BatchPanel.Visibility = Visibility.Collapsed;
         ResultScroll.Visibility = Visibility.Visible;
         BackToBatchButton.Visibility = batch is null ? Visibility.Collapsed : Visibility.Visible;
@@ -265,10 +254,13 @@ public partial class MainWindow : Window
             DisplayResult(report, lookup.Raw);
         else
             ResultStatus.Text = T("FileReadError");
+        Reveal(FindName("ResultCard") as FrameworkElement);
+        _ = FindSavedSourcesAsync(lookup);
     }
 
     private void ShowBatchPanel()
     {
+        ResetSavedSources();
         DropPanel.Visibility = ResultScroll.Visibility = Visibility.Collapsed;
         BatchPanel.Visibility = Visibility.Visible;
     }
@@ -278,8 +270,9 @@ public partial class MainWindow : Window
         batch = results;
         openResult = null;
         ShowBatchPanel();
-        BatchResults.ItemsSource = results.Select(DescribeBatchRow).ToArray();
+        SetBatchRows(results.Select(DescribeBatchRow).ToArray());
         BatchStatus.Text = T("BatchChecked", results.Length);
+        Reveal(FindName("BatchHeader") as FrameworkElement);
     }
 
     private static BatchRow DescribeBatchRow(Lookup lookup)
@@ -318,6 +311,7 @@ public partial class MainWindow : Window
         openResult = null;
         ActionStatus.Text = "";
         ShowBatchPanel();
+        Reveal(FindName("BatchHeader") as FrameworkElement);
         BatchResults.Focus();
     }
 
@@ -325,21 +319,21 @@ public partial class MainWindow : Window
 
     private void BatchResults_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (!e.WidthChanged || sender is not DataGrid { Columns.Count: 3 } table)
+        if (!e.WidthChanged || sender is not DataGrid { Columns.Count: 4 } table)
             return;
 
-        // Fit the three visible columns to the table, leaving room for the vertical scrollbar.
+        // Fit the four visible columns to the table, leaving room for the vertical scrollbar.
         var available = Math.Floor(e.NewSize.Width - SystemParameters.VerticalScrollBarWidth - 2);
         var minimum = table.Columns.Sum(column => column.MinWidth);
         var extra = Math.Max(0, available - minimum);
-        double[] shares = [0.40, 0.30, 0.30];
+        double[] shares = [0, 0.40, 0.30, 0.30];
         for (var i = 0; i < shares.Length; i++)
             table.Columns[i].Width = new DataGridLength(table.Columns[i].MinWidth + Math.Floor(extra * shares[i]));
     }
 
     private void BatchResults_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (e.OriginalSource is DependencyObject origin
+        if (e.OriginalSource is DependencyObject origin && !IsBatchCheckBoxOrigin(origin)
             && ItemsControl.ContainerFromElement(BatchResults, origin) is DataGridRow { Item: BatchRow row })
         {
             ShowDetail(row.Lookup);
@@ -349,7 +343,7 @@ public partial class MainWindow : Window
 
     private void BatchResults_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && BatchResults.SelectedItem is BatchRow)
+        if (e.Key == Key.Enter && e.OriginalSource is not CheckBox && BatchResults.SelectedItem is BatchRow)
         {
             e.Handled = true;
             OpenSelectedBatchRow();
@@ -363,12 +357,6 @@ public partial class MainWindow : Window
     }
 
     private sealed record Lookup(string Path, ProvenanceReport? Report, string? Raw);
-
-    private sealed record BatchRow(Lookup Lookup, string FileName, string Domain, string Status, string StatusKey)
-    {
-        public string Path => Lookup.Path;
-        public string AccessibleName => $"{FileName}, {Domain}, {Status}";
-    }
 
     private void DisplayResult(ProvenanceReport report, string? raw)
     {
@@ -522,7 +510,7 @@ public partial class MainWindow : Window
     {
         public bool HasPath => Path is not null;
         public bool HasDetails => HasPath || Urls.Count > 0;
-        public string DetailsLabel => IsWindows ? T("FullUrls") : T("PathAndFullUrls");
+        public string DetailsLabel => IsWindows || !HasPath ? T("FullUrls") : T("PathAndFullUrls");
     }
 
     private sealed record UrlField(string Label, string Value, ProcessStartInfo? LaunchInfo)

@@ -1,9 +1,7 @@
 #ifndef PackageDir
   #error PackageDir is required
 #endif
-#ifndef ExtensionId
-  #error ExtensionId is required
-#endif
+
 #ifndef OutputDir
   #define OutputDir "..\artifacts"
 #endif
@@ -19,7 +17,7 @@
   #define Identity "WhereFrom"
   #define EnvironmentKey "Environment"
   #define StateKey "Software\WhereFrom\Installer"
-  #define SetupName "WhereFrom-0.5.0-win-x64-Setup"
+  #define SetupName "WhereFrom-0.6.0-win-x64-Setup"
   #define ChromeHostKey "Software\Google\Chrome\NativeMessagingHosts\org.wherefrom.provenance"
   #define EdgeHostKey "Software\Microsoft\Edge\NativeMessagingHosts\org.wherefrom.provenance"
   #define ExplorerKey "Software\Classes\*\shell\WhereFrom"
@@ -38,7 +36,7 @@
 [Setup]
 AppId={#Identity}
 AppName=WhereFrom
-AppVersion=0.5.0
+AppVersion=0.6.0
 AppPublisher=WhereFrom
 AppPublisherURL=https://github.com/WhereFromProject/WhereFrom
 DefaultDirName={localappdata}\Programs\WhereFrom
@@ -103,16 +101,6 @@ en.UpdatePathError=Unable to update the user PATH.
 zhcn.UpdatePathError=无法更新用户 PATH。
 en.RecordPathError=Unable to record PATH ownership.
 zhcn.RecordPathError=无法记录由 WhereFrom 添加的 PATH 条目。
-en.MissingNativeHost=Native Host executable is missing.
-zhcn.MissingNativeHost=找不到浏览器连接组件的可执行文件。
-en.BackupNativeHostError=Unable to preserve the previous Native Host registration.
-zhcn.BackupNativeHostError=无法备份之前的浏览器连接注册项。
-en.WriteNativeHostManifestError=Unable to write the Native Host manifest.
-zhcn.WriteNativeHostManifestError=无法写入浏览器连接组件的清单。
-en.RegisterNativeHostError=Unable to register the Native Host.
-zhcn.RegisterNativeHostError=无法注册浏览器连接组件。
-en.RestoreNativeHostError=Unable to restore the previous Native Host registration.
-zhcn.RestoreNativeHostError=无法恢复之前的浏览器连接注册项。
 en.MissingDesktopApp=GUI executable is missing.
 zhcn.MissingDesktopApp=找不到桌面版可执行文件。
 en.RegisterExplorerError=Unable to register the Explorer menu.
@@ -127,6 +115,9 @@ const
 
 var
   PreviousInstallVersion: String;
+
+function GetFileAttributes(FileName: String): LongWord;
+  external 'GetFileAttributesW@kernel32.dll stdcall';
 
 function RegOpenKeyEx(hKey: Integer; SubKey: String; Options, Access: LongWord; var Handle: Integer): Integer;
   external 'RegOpenKeyExW@advapi32.dll stdcall';
@@ -250,69 +241,38 @@ begin
   end;
 end;
 
-function HostKey(Browser: String): String;
-begin
-  if Browser = 'chrome' then Result := '{#ChromeHostKey}'
-  else Result := '{#EdgeHostKey}';
-end;
-
-function HostManifestPath(Browser: String): String;
-begin
-  Result := ExpandConstant('{app}\NativeHost\native-host-' + Browser + '.json');
-end;
-
-function HostManifest: String;
-var HostExe: String;
-begin
-  HostExe := ExpandConstant('{app}\NativeHost\WhereFrom.NativeHost.exe');
-  StringChangeEx(HostExe, '\', '\\', True);
-  Result := '{"name":"org.wherefrom.provenance","description":"WhereFrom browser download provenance",' +
-    '"path":"' + HostExe + '","type":"stdio",' +
-    '"allowed_origins":["chrome-extension://{#ExtensionId}/"]}';
-end;
-
-procedure RegisterHost(Browser: String);
-var Key, ManifestPath, Existing, BackupName: String;
-begin
-  Key := HostKey(Browser);
-  ManifestPath := HostManifestPath(Browser);
-  BackupName := 'Previous' + Browser + 'Host';
-  if not FileExists(ExpandConstant('{app}\NativeHost\WhereFrom.NativeHost.exe')) then
-    RaiseException(CustomMessage('MissingNativeHost'));
-  if RegQueryStringValue(HKCU, Key, '', Existing) and
-     (Normalized(Existing) <> Normalized(ManifestPath)) and
-     not RegValueExists(HKCU, StateKey, BackupName) then
-    if not RegWriteStringValue(HKCU, StateKey, BackupName, Existing) then
-      RaiseException(CustomMessage('BackupNativeHostError'));
-  if not SaveStringToFile(ManifestPath, Utf8Encode(HostManifest), False) then
-    RaiseException(CustomMessage('WriteNativeHostManifestError'));
-  if not RegWriteStringValue(HKCU, Key, '', ManifestPath) then
-    RaiseException(CustomMessage('RegisterNativeHostError'));
-end;
-
-procedure UnregisterHost(Browser: String);
-var Key, ManifestPath, Registered, Previous, BackupName: String;
+{ Upgrade-only migration for the exact manifest from the former bundled integration.
+  Do not touch other registrations, a modified manifest, or browser profile files. }
+procedure RetireLegacyRegistration(Browser, Key: String);
+var Folder, ManifestPath, Registered, Previous, BackupName, HostExe, Manifest: String;
     Contents: AnsiString;
 begin
-  Key := HostKey(Browser);
-  ManifestPath := HostManifestPath(Browser);
+  if PreviousInstallVersion = '' then Exit;
+  Folder := ExpandConstant('{app}\NativeHost');
+  ManifestPath := Folder + '\native-host-' + Browser + '.json';
+  if not RegQueryStringValue(HKCU, Key, '', Registered) or
+     (Normalized(Registered) <> Normalized(ManifestPath)) then Exit;
+  { Avoid acting through a junction or symbolic link. }
+  if ((GetFileAttributes(Folder) and $400) <> 0) or
+     ((GetFileAttributes(ManifestPath) and $400) <> 0) then Exit;
+
+  HostExe := Folder + '\WhereFrom.NativeHost.exe';
+  StringChangeEx(HostExe, '\', '\\', True);
+  Manifest := '{"name":"org.wherefrom.provenance","description":"WhereFrom browser download provenance",' +
+    '"path":"' + HostExe + '","type":"stdio",' +
+    '"allowed_origins":["chrome-extension://ggdgeholjgmlijgfpnmdggbofkofjhlp/"]}';
+  if not LoadStringFromFile(ManifestPath, Contents) or (Contents <> Utf8Encode(Manifest)) then Exit;
+
   BackupName := 'Previous' + Browser + 'Host';
-  if RegQueryStringValue(HKCU, Key, '', Registered) and
-     (Normalized(Registered) = Normalized(ManifestPath)) then begin
-    if RegQueryStringValue(HKCU, StateKey, BackupName, Previous) then begin
-      if not RegWriteStringValue(HKCU, Key, '', Previous) then
-        RaiseException(CustomMessage('RestoreNativeHostError'));
-    end else begin
-      RegDeleteValue(HKCU, Key, '');
-      RegDeleteKeyIfEmpty(HKCU, Key);
-    end;
+  if RegQueryStringValue(HKCU, StateKey, BackupName, Previous) then begin
+    if not RegWriteStringValue(HKCU, Key, '', Previous) then Exit;
+  end else begin
+    if not RegDeleteValue(HKCU, Key, '') then Exit;
+    RegDeleteKeyIfEmpty(HKCU, Key);
   end;
   RegDeleteValue(HKCU, StateKey, BackupName);
-  if LoadStringFromFile(ManifestPath, Contents) and
-     (Contents = Utf8Encode(HostManifest)) then
-    DeleteFile(ManifestPath);
+  if not DeleteFile(ManifestPath) then Log('Could not delete the retired WhereFrom manifest: ' + ManifestPath);
 end;
-
 function ExplorerCommand: String;
 begin
   Result := '"' + ExpandConstant('{#GuiExe}') + '" "%1"';
@@ -460,8 +420,8 @@ procedure CurStepChanged(Step: TSetupStep);
 begin
   if Step <> ssPostInstall then Exit;
   InstallCliPath;
-  RegisterHost('chrome');
-  RegisterHost('edge');
+  RetireLegacyRegistration('chrome', '{#ChromeHostKey}');
+  RetireLegacyRegistration('edge', '{#EdgeHostKey}');
   RegisterExplorer;
   RemoveLegacyLayout;
 end;
@@ -470,8 +430,7 @@ procedure CurUninstallStepChanged(Step: TUninstallStep);
 var Value, Entry: String; Kind: LongWord;
 begin
   if Step <> usUninstall then Exit;
-  UnregisterHost('chrome');
-  UnregisterHost('edge');
+
   UnregisterExplorer;
   if RegQueryStringValue(HKCU, StateKey, 'AddedPath', Entry) then begin
     Kind := PathKind;

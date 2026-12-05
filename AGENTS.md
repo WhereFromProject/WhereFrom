@@ -22,22 +22,7 @@ Unless the user explicitly says otherwise, work only on the currently assigned m
 
 Do not proactively implement later roadmap items.
 
-For v0.1, do not add any of the following unless the current task explicitly requires them:
-
-- GUI
-- SQLite
-- browser extension
-- background service
-- filesystem watcher
-- file move/rename tracking
-- file lineage graph
-- cloud sync
-- telemetry
-- user accounts
-- AI features
-- OCR
-- automatic classification
-- package update functionality
+v0.6 adds manual local source saving and matched-content retrieval. Do not access browser profiles or reintroduce extension or Native Host delivery. Preserve the ability to read records saved by previously shipped versions.
 
 Do not expand the scope merely because a future feature appears in `ENGINEERING.md`.
 
